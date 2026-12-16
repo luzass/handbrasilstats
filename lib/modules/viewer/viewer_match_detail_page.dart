@@ -12,6 +12,7 @@ import '../../repositories/viewer_repository.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/offensive_possessions.dart';
 import '../../widgets/athlete_photo_avatar.dart';
+import 'broadcast_shot_breakdown.dart';
 
 class ViewerMatchDetailPage extends StatefulWidget {
   final ViewerMatchModel match;
@@ -1056,6 +1057,19 @@ class _ViewerMatchDetailPageState extends State<ViewerMatchDetailPage> {
                             const SizedBox(height: 18),
                             _buildGeneralStatsCard(),
                             const SizedBox(height: 18),
+                            for (final team in [
+                              (_currentMatch.homeTeamId, _currentMatch.homeTeamName),
+                              (_currentMatch.awayTeamId, _currentMatch.awayTeamName),
+                            ]) ...[
+                              BroadcastShotBreakdown(
+                                key: ValueKey(team.$1),
+                                teamId: team.$1,
+                                teamName: team.$2,
+                                shots: _shotEvents,
+                                players: _playerStats,
+                              ),
+                              const SizedBox(height: 18),
+                            ],
                             _buildTimelineSection(),
                             const SizedBox(height: 18),
                             _buildHighlightsSection(),
