@@ -56,7 +56,8 @@ class _EditMatchEventPageState extends State<EditMatchEventPage> {
     _second = widget.event['second'] as int? ?? 0;
   }
 
-  bool get _needsPlayer => _eventType != 'timeout';
+  bool get _needsPlayer =>
+      !const {'timeout', 'pass_error', 'technical_error'}.contains(_eventType);
 
   List<Map<String, dynamic>> get _currentPlayers {
     if (_teamId == widget.homeTeamId) {
@@ -125,9 +126,7 @@ class _EditMatchEventPageState extends State<EditMatchEventPage> {
     ];
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Editar evento da partida'),
-      ),
+      appBar: AppBar(title: const Text('Editar evento da partida')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -165,21 +164,17 @@ class _EditMatchEventPageState extends State<EditMatchEventPage> {
                   value: 'suspension_2min',
                   child: Text('2 minutos'),
                 ),
+                DropdownMenuItem(value: 'yellow_card', child: Text('Amarelo')),
+                DropdownMenuItem(value: 'red_card', child: Text('Vermelho')),
+                DropdownMenuItem(value: 'blue_card', child: Text('Azul')),
+                DropdownMenuItem(value: 'timeout', child: Text('Timeout')),
                 DropdownMenuItem(
-                  value: 'yellow_card',
-                  child: Text('Amarelo'),
+                  value: 'pass_error',
+                  child: Text('Erro de passe'),
                 ),
                 DropdownMenuItem(
-                  value: 'red_card',
-                  child: Text('Vermelho'),
-                ),
-                DropdownMenuItem(
-                  value: 'blue_card',
-                  child: Text('Azul'),
-                ),
-                DropdownMenuItem(
-                  value: 'timeout',
-                  child: Text('Timeout'),
+                  value: 'technical_error',
+                  child: Text('Erro técnico'),
                 ),
               ],
               onChanged: (value) {
@@ -226,8 +221,14 @@ class _EditMatchEventPageState extends State<EditMatchEventPage> {
               items: const [
                 DropdownMenuItem(value: 'first_half', child: Text('1º tempo')),
                 DropdownMenuItem(value: 'second_half', child: Text('2º tempo')),
-                DropdownMenuItem(value: 'extra_time_1', child: Text('Prorrogação 1')),
-                DropdownMenuItem(value: 'extra_time_2', child: Text('Prorrogação 2')),
+                DropdownMenuItem(
+                  value: 'extra_time_1',
+                  child: Text('Prorrogação 1'),
+                ),
+                DropdownMenuItem(
+                  value: 'extra_time_2',
+                  child: Text('Prorrogação 2'),
+                ),
                 DropdownMenuItem(value: 'penalties', child: Text('Tiros')),
               ],
               onChanged: (value) {

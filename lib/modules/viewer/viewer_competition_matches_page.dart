@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -30,11 +31,33 @@ class _ViewerCompetitionMatchesPageState
   List<ViewerMatchModel> _matches = [];
   CompetitionOverviewDetails? _details;
   String _selectedTab = 'classification';
+  Timer? _refreshTimer;
+  bool _refreshing = false;
 
   @override
   void initState() {
     super.initState();
     _loadMatches();
+    _refreshTimer = Timer.periodic(const Duration(seconds: 15), (_) => _refreshMatches());
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refreshMatches() async {
+    if (_isLoading || _refreshing) return;
+    _refreshing = true;
+    try {
+      final matches = await _repository.getCompetitionMatches(widget.competition.id);
+      if (mounted) setState(() => _matches = matches);
+    } catch (_) {
+      // Keep the last successful list until the next refresh.
+    } finally {
+      _refreshing = false;
+    }
   }
 
   Future<void> _loadMatches() async {

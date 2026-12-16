@@ -9,19 +9,13 @@ class ViewerRepository {
   final SupabaseClient _supabase = Supabase.instance.client;
   final AdminCompetitionOverviewRepository _overviewRepository =
       AdminCompetitionOverviewRepository();
-  static const _visibleCompetitionNames = [
-    'Campeonato W.A Masculino',
-    'Campeonato W.A Feminino',
-    'Campeonato W.A - Masculino',
-    'Campeonato W.A - Feminino',
-  ];
 
   Future<List<CompetitionModel>> getFeaturedCompetitions() async {
     final response = await _supabase
         .from('competitions')
         .select()
         .eq('is_featured_for_viewer', true)
-        .inFilter('name', _visibleCompetitionNames)
+        .eq('is_public', true)
         .order('year', ascending: false)
         .order('name', ascending: true);
 

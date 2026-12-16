@@ -3,26 +3,24 @@ import 'package:flutter/material.dart';
 import '../../models/player_model.dart';
 import '../../models/match_statistics_list_item_model.dart';
 import '../../repositories/match_statistics_repository.dart';
+import '../../repositories/match_event_repository.dart';
 import '../../repositories/player_repository.dart';
 import '../../repositories/shot_event_repository.dart';
+import '../../utils/offensive_possessions.dart';
 import '../../widgets/athlete_photo_avatar.dart';
 import '../../widgets/match_goal_zone_breakdown_section.dart';
 
 class MatchStatisticsDetailPage extends StatefulWidget {
   final MatchStatisticsListItemModel match;
 
-  const MatchStatisticsDetailPage({
-    super.key,
-    required this.match,
-  });
+  const MatchStatisticsDetailPage({super.key, required this.match});
 
   @override
   State<MatchStatisticsDetailPage> createState() =>
       _MatchStatisticsDetailPageState();
 }
 
-class _MatchStatisticsDetailPageState
-    extends State<MatchStatisticsDetailPage> {
+class _MatchStatisticsDetailPageState extends State<MatchStatisticsDetailPage> {
   final _repository = MatchStatisticsRepository();
   final _playerRepository = PlayerRepository();
   final _shotEventRepository = ShotEventRepository();
@@ -37,6 +35,7 @@ class _MatchStatisticsDetailPageState
   List<Map<String, dynamic>> _playerGoalZoneStats = [];
   List<Map<String, dynamic>> _goalkeeperGoalZoneStats = [];
   List<Map<String, dynamic>> _shotEvents = [];
+  List<Map<String, dynamic>> _teamEvents = [];
   Map<String, String?> _playerPhotoUrls = {};
 
   @override
@@ -56,6 +55,7 @@ class _MatchStatisticsDetailPageState
         _repository.getMatchGoalkeeperGoalZoneStats(widget.match.id),
         _shotEventRepository.getMatchEvents(widget.match.id),
         _playerRepository.getPlayers(),
+        MatchEventRepository().getMatchEvents(widget.match.id),
       ]);
 
       final allPlayers = results[7] as List<PlayerModel>;
@@ -75,6 +75,7 @@ class _MatchStatisticsDetailPageState
         _goalkeeperGoalZoneStats = results[5] as List<Map<String, dynamic>>;
         _shotEvents = results[6] as List<Map<String, dynamic>>;
         _playerPhotoUrls = photoMap;
+        _teamEvents = results[8] as List<Map<String, dynamic>>;
         _isLoading = false;
       });
     } catch (e) {
@@ -106,11 +107,15 @@ class _MatchStatisticsDetailPageState
   }
 
   List<Map<String, dynamic>> _playerGoalZones(String playerId) {
-    return _playerGoalZoneStats.where((e) => e['player_id'] == playerId).toList();
+    return _playerGoalZoneStats
+        .where((e) => e['player_id'] == playerId)
+        .toList();
   }
 
   List<Map<String, dynamic>> _goalkeeperGoalZones(String playerId) {
-    return _goalkeeperGoalZoneStats.where((e) => e['player_id'] == playerId).toList();
+    return _goalkeeperGoalZoneStats
+        .where((e) => e['player_id'] == playerId)
+        .toList();
   }
 
   String _fmt(dynamic value) => '${value ?? 0}';
@@ -184,10 +189,7 @@ class _MatchStatisticsDetailPageState
           ),
         ],
       ),
-      child: Padding(
-        padding: padding,
-        child: child,
-      ),
+      child: Padding(padding: padding, child: child),
     );
   }
 
@@ -201,10 +203,7 @@ class _MatchStatisticsDetailPageState
       ),
       child: Text(
         '$label: ${_fmt(value)}',
-        style: const TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-        ),
+        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -214,10 +213,7 @@ class _MatchStatisticsDetailPageState
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(
         title,
-        style: const TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.bold,
-        ),
+        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
       ),
     );
   }
@@ -237,277 +233,265 @@ class _MatchStatisticsDetailPageState
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildModalSectionTitle(title),
-          ...children,
-        ],
+        children: [_buildModalSectionTitle(title), ...children],
       ),
     );
   }
 
   String _goalkeeperShotGroupLabel(String? zoneCode) {
-  switch (zoneCode) {
-    case 'Z07':
-    case 'Z08':
-    case 'Z09':
-      return 'Chutes dos 9m';
-    case 'Z02':
-    case 'Z03':
-    case 'Z04':
-      return 'Chutes dos 6m';
-    case 'Z01':
-    case 'Z05':
-      return 'Chutes de ponta';
-    case '7M':
-      return 'Chutes de 7m';
-    default:
-      return 'Outras zonas';
-  }
-}
-
-Map<String, List<Map<String, dynamic>>> _groupGoalkeeperGoalZones(
-  List<Map<String, dynamic>> goalZones,
-) {
-  final grouped = <String, List<Map<String, dynamic>>>{};
-
-  for (final item in goalZones) {
-    final zoneCode = item['zone_code'] as String?;
-    final group = _goalkeeperShotGroupLabel(zoneCode);
-    grouped.putIfAbsent(group, () => []);
-    grouped[group]!.add(item);
+    switch (zoneCode) {
+      case 'Z07':
+      case 'Z08':
+      case 'Z09':
+        return 'Chutes dos 9m';
+      case 'Z02':
+      case 'Z03':
+      case 'Z04':
+        return 'Chutes dos 6m';
+      case 'Z01':
+      case 'Z05':
+        return 'Chutes de ponta';
+      case '7M':
+        return 'Chutes de 7m';
+      default:
+        return 'Outras zonas';
+    }
   }
 
-  return grouped;
-}
+  Map<String, List<Map<String, dynamic>>> _groupGoalkeeperGoalZones(
+    List<Map<String, dynamic>> goalZones,
+  ) {
+    final grouped = <String, List<Map<String, dynamic>>>{};
 
-Widget _buildGoalkeeperZoneGroupCard({
-  required String title,
-  required List<Map<String, dynamic>> items,
-}) {
-  return Container(
-    width: double.infinity,
-    margin: const EdgeInsets.only(bottom: 12),
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: Colors.grey.shade50,
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: Colors.grey.shade300),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.bold,
+    for (final item in goalZones) {
+      final zoneCode = item['zone_code'] as String?;
+      final group = _goalkeeperShotGroupLabel(zoneCode);
+      grouped.putIfAbsent(group, () => []);
+      grouped[group]!.add(item);
+    }
+
+    return grouped;
+  }
+
+  Widget _buildGoalkeeperZoneGroupCard({
+    required String title,
+    required List<Map<String, dynamic>> items,
+  }) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade50,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.grey.shade300),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
           ),
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: items.map((z) {
-            return Container(
-              width: 220,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey.shade300),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${z['zone_code']} → ${_goalZoneLabel(z['goal_zone_code'])}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: items.map((z) {
+              return Container(
+                width: 220,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.grey.shade300),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${z['zone_code']} → ${_goalZoneLabel(z['goal_zone_code'])}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text('Chutes sofridos: ${_fmt(z['shots_faced'])}'),
-                  Text('Gols sofridos: ${_fmt(z['goals_conceded'])}'),
-                  Text('Defesas: ${_fmt(z['saves'])}'),
-                ],
-              ),
-            );
-          }).toList(),
-        ),
-      ],
-    ),
-  );
-}
-
-String _playerShotGroupLabel(String? zoneCode) {
-  switch (zoneCode) {
-    case 'Z07':
-    case 'Z08':
-    case 'Z09':
-      return 'Chutes dos 9m';
-    case 'Z02':
-    case 'Z03':
-    case 'Z04':
-      return 'Chutes dos 6m';
-    case 'Z01':
-    case 'Z05':
-      return 'Chutes de ponta';
-    case '7M':
-      return 'Chutes de 7m';
-    default:
-      return 'Outras zonas';
-  }
-}
-
-Map<String, List<Map<String, dynamic>>> _groupPlayerZones(
-  List<Map<String, dynamic>> zones,
-) {
-  final grouped = <String, List<Map<String, dynamic>>>{};
-
-  for (final item in zones) {
-    final zoneCode = item['zone_code'] as String?;
-    final group = _playerShotGroupLabel(zoneCode);
-    grouped.putIfAbsent(group, () => []);
-    grouped[group]!.add(item);
-  }
-
-  return grouped;
-}
-
-Map<String, List<Map<String, dynamic>>> _groupPlayerGoalZones(
-  List<Map<String, dynamic>> goalZones,
-) {
-  final grouped = <String, List<Map<String, dynamic>>>{};
-
-  for (final item in goalZones) {
-    final zoneCode = item['zone_code'] as String?;
-    final group = _playerShotGroupLabel(zoneCode);
-    grouped.putIfAbsent(group, () => []);
-    grouped[group]!.add(item);
-  }
-
-  return grouped;
-}
-
-Widget _buildPlayerZoneGroupCard({
-  required String title,
-  required List<Map<String, dynamic>> items,
-}) {
-  return Container(
-    width: double.infinity,
-    margin: const EdgeInsets.only(bottom: 12),
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: Colors.grey.shade50,
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: Colors.grey.shade300),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.bold,
+                    const SizedBox(height: 8),
+                    Text('Chutes sofridos: ${_fmt(z['shots_faced'])}'),
+                    Text('Gols sofridos: ${_fmt(z['goals_conceded'])}'),
+                    Text('Defesas: ${_fmt(z['saves'])}'),
+                  ],
+                ),
+              );
+            }).toList(),
           ),
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: items.map((z) {
-            return Container(
-              width: 220,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey.shade300),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    z['zone_code'] ?? '-',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text('Chutes: ${_fmt(z['shots'])}'),
-                  Text('Gols: ${_fmt(z['goals'])}'),
-                  Text('Aprov.: ${_fmt(z['shot_percentage'])}%'),
-                ],
-              ),
-            );
-          }).toList(),
-        ),
-      ],
-    ),
-  );
-}
+        ],
+      ),
+    );
+  }
 
-Widget _buildPlayerGoalZoneGroupCard({
-  required String title,
-  required List<Map<String, dynamic>> items,
-}) {
-  return Container(
-    width: double.infinity,
-    margin: const EdgeInsets.only(bottom: 12),
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: Colors.grey.shade50,
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: Colors.grey.shade300),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.bold,
+  String _playerShotGroupLabel(String? zoneCode) {
+    switch (zoneCode) {
+      case 'Z07':
+      case 'Z08':
+      case 'Z09':
+        return 'Chutes dos 9m';
+      case 'Z02':
+      case 'Z03':
+      case 'Z04':
+        return 'Chutes dos 6m';
+      case 'Z01':
+      case 'Z05':
+        return 'Chutes de ponta';
+      case '7M':
+        return 'Chutes de 7m';
+      default:
+        return 'Outras zonas';
+    }
+  }
+
+  Map<String, List<Map<String, dynamic>>> _groupPlayerZones(
+    List<Map<String, dynamic>> zones,
+  ) {
+    final grouped = <String, List<Map<String, dynamic>>>{};
+
+    for (final item in zones) {
+      final zoneCode = item['zone_code'] as String?;
+      final group = _playerShotGroupLabel(zoneCode);
+      grouped.putIfAbsent(group, () => []);
+      grouped[group]!.add(item);
+    }
+
+    return grouped;
+  }
+
+  Map<String, List<Map<String, dynamic>>> _groupPlayerGoalZones(
+    List<Map<String, dynamic>> goalZones,
+  ) {
+    final grouped = <String, List<Map<String, dynamic>>>{};
+
+    for (final item in goalZones) {
+      final zoneCode = item['zone_code'] as String?;
+      final group = _playerShotGroupLabel(zoneCode);
+      grouped.putIfAbsent(group, () => []);
+      grouped[group]!.add(item);
+    }
+
+    return grouped;
+  }
+
+  Widget _buildPlayerZoneGroupCard({
+    required String title,
+    required List<Map<String, dynamic>> items,
+  }) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade50,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.grey.shade300),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
           ),
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: items.map((z) {
-            return Container(
-              width: 220,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey.shade300),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${z['zone_code']} → ${_goalZoneLabel(z['goal_zone_code'])}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: items.map((z) {
+              return Container(
+                width: 220,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.grey.shade300),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      z['zone_code'] ?? '-',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text('Chutes: ${_fmt(z['shots'])}'),
-                  Text('Gols: ${_fmt(z['goals'])}'),
-                ],
-              ),
-            );
-          }).toList(),
-        ),
-      ],
-    ),
-  );
-}
+                    const SizedBox(height: 8),
+                    Text('Chutes: ${_fmt(z['shots'])}'),
+                    Text('Gols: ${_fmt(z['goals'])}'),
+                    Text('Aprov.: ${_fmt(z['shot_percentage'])}%'),
+                  ],
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPlayerGoalZoneGroupCard({
+    required String title,
+    required List<Map<String, dynamic>> items,
+  }) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade50,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.grey.shade300),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: items.map((z) {
+              return Container(
+                width: 220,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.grey.shade300),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${z['zone_code']} → ${_goalZoneLabel(z['goal_zone_code'])}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text('Chutes: ${_fmt(z['shots'])}'),
+                    Text('Gols: ${_fmt(z['goals'])}'),
+                  ],
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _buildHeader() {
     return _buildSectionCard(
@@ -538,10 +522,7 @@ Widget _buildPlayerGoalZoneGroupCard({
             ),
             child: Text(
               '${widget.match.scoreHome} x ${widget.match.scoreAway}',
-              style: const TextStyle(
-                fontSize: 34,
-                fontWeight: FontWeight.bold,
-              ),
+              style: const TextStyle(fontSize: 34, fontWeight: FontWeight.bold),
             ),
           ),
           Expanded(
@@ -569,6 +550,16 @@ Widget _buildPlayerGoalZoneGroupCard({
     final homeStats = _findStats(widget.match.homeTeamId);
     final awayStats = _findStats(widget.match.awayTeamId);
 
+    final homePossessions = OffensivePossessions.fromEvents(
+      widget.match.homeTeamId,
+      _shotEvents,
+      _teamEvents,
+    );
+    final awayPossessions = OffensivePossessions.fromEvents(
+      widget.match.awayTeamId,
+      _shotEvents,
+      _teamEvents,
+    );
     Widget statRow(String label, dynamic left, dynamic right) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 7),
@@ -620,6 +611,36 @@ Widget _buildPlayerGoalZoneGroupCard({
           const SizedBox(height: 14),
           statRow('Chutes', homeStats?['shots'], awayStats?['shots']),
           statRow(
+            'Posses encerradas',
+            homePossessions.total,
+            awayPossessions.total,
+          ),
+          statRow(
+            'Erro de passe',
+            homePossessions.passErrors,
+            awayPossessions.passErrors,
+          ),
+          statRow(
+            'Erro técnico',
+            homePossessions.technicalErrors,
+            awayPossessions.technicalErrors,
+          ),
+          statRow(
+            'Turnovers',
+            homePossessions.turnovers,
+            awayPossessions.turnovers,
+          ),
+          statRow(
+            'Eficiência ofensiva %',
+            homePossessions.efficiency.toStringAsFixed(1),
+            awayPossessions.efficiency.toStringAsFixed(1),
+          ),
+          statRow(
+            'Turnovers %',
+            homePossessions.turnoverPercentage.toStringAsFixed(1),
+            awayPossessions.turnoverPercentage.toStringAsFixed(1),
+          ),
+          statRow(
             'Aproveitamento %',
             homeStats?['shot_percentage'],
             awayStats?['shot_percentage'],
@@ -662,7 +683,6 @@ Widget _buildPlayerGoalZoneGroupCard({
     );
   }
 
-
   void _openPlayerDetails(Map<String, dynamic> player) {
     final zones = _playerZones(player['player_id'] as String);
     final goalZones = _playerGoalZones(player['player_id'] as String);
@@ -670,7 +690,6 @@ Widget _buildPlayerGoalZoneGroupCard({
     final groupedZones = _groupPlayerZones(zones);
     final groupedGoalZones = _groupPlayerGoalZones(goalZones);
 
-  
     showDialog(
       context: context,
       builder: (_) => Dialog(
@@ -681,7 +700,7 @@ Widget _buildPlayerGoalZoneGroupCard({
             padding: const EdgeInsets.all(20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+              children: [
                 Row(
                   children: [
                     AthletePhotoAvatar(
@@ -724,14 +743,26 @@ Widget _buildPlayerGoalZoneGroupCard({
                               children: [
                                 _buildStatChip('Chutes', player['shots']),
                                 _buildStatChip('Gols', player['goals']),
-                                _buildStatChip('Aprov. %', player['shot_percentage']),
+                                _buildStatChip(
+                                  'Aprov. %',
+                                  player['shot_percentage'],
+                                ),
                                 _buildStatChip('Chutes 9M', player['shots_9m']),
                                 _buildStatChip('Gols 9M', player['goals_9m']),
-                                _buildStatChip('Aprov. 9M %', player['shot_percentage_9m']),
+                                _buildStatChip(
+                                  'Aprov. 9M %',
+                                  player['shot_percentage_9m'],
+                                ),
                                 _buildStatChip('Chutes 7M', player['shots_7m']),
                                 _buildStatChip('Gols 7M', player['goals_7m']),
-                                _buildStatChip('Aprov. 7M %', player['shot_percentage_7m']),
-                                _buildStatChip('Gols CA', player['counter_attack_goals']),
+                                _buildStatChip(
+                                  'Aprov. 7M %',
+                                  player['shot_percentage_7m'],
+                                ),
+                                _buildStatChip(
+                                  'Gols CA',
+                                  player['counter_attack_goals'],
+                                ),
                                 _buildStatChip('Fora', player['shots_out']),
                                 _buildStatChip(
                                   'Trave',
@@ -740,7 +771,10 @@ Widget _buildPlayerGoalZoneGroupCard({
                                     'post',
                                   ),
                                 ),
-                                _buildStatChip('Bloqueados', player['shots_blocked']),
+                                _buildStatChip(
+                                  'Bloqueados',
+                                  player['shots_blocked'],
+                                ),
                               ],
                             ),
                           ],
@@ -752,9 +786,18 @@ Widget _buildPlayerGoalZoneGroupCard({
                               spacing: 8,
                               runSpacing: 8,
                               children: [
-                                _buildStatChip('2 min', player['suspensions_2min']),
-                                _buildStatChip('Amarelos', player['yellow_cards']),
-                                _buildStatChip('Vermelhos', player['red_cards']),
+                                _buildStatChip(
+                                  '2 min',
+                                  player['suspensions_2min'],
+                                ),
+                                _buildStatChip(
+                                  'Amarelos',
+                                  player['yellow_cards'],
+                                ),
+                                _buildStatChip(
+                                  'Vermelhos',
+                                  player['red_cards'],
+                                ),
                                 _buildStatChip('Azuis', player['blue_cards']),
                               ],
                             ),
@@ -771,23 +814,22 @@ Widget _buildPlayerGoalZoneGroupCard({
                           children: zones.isEmpty
                               ? [const Text('Sem dados por zona.')]
                               : groupedZones.entries.map((entry) {
-                                   return _buildPlayerZoneGroupCard(
-                                     title: entry.key,
-                                     items: entry.value,
-                                   );
-                              }).toList(),
+                                  return _buildPlayerZoneGroupCard(
+                                    title: entry.key,
+                                    items: entry.value,
+                                  );
+                                }).toList(),
                         ),
                         _buildInfoBlock(
                           title: 'Zona de chute → Zona no gol',
                           children: goalZones.isEmpty
                               ? [const Text('Sem dados de zona no gol.')]
                               : groupedGoalZones.entries.map((entry) {
-                                   return _buildPlayerGoalZoneGroupCard(
-                                     title: entry.key,
-                                     items: entry.value,
-                                   );
+                                  return _buildPlayerGoalZoneGroupCard(
+                                    title: entry.key,
+                                    items: entry.value,
+                                  );
                                 }).toList(),
-
                         ),
                       ],
                     ),
@@ -837,7 +879,8 @@ Widget _buildPlayerGoalZoneGroupCard({
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            goalkeeper['goalkeeper_name'] as String? ?? 'Goleiro',
+                            goalkeeper['goalkeeper_name'] as String? ??
+                                'Goleiro',
                             style: const TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.bold,
@@ -865,16 +908,43 @@ Widget _buildPlayerGoalZoneGroupCard({
                               spacing: 8,
                               runSpacing: 8,
                               children: [
-                                _buildStatChip('Chutes sofridos', goalkeeper['shots_faced']),
+                                _buildStatChip(
+                                  'Chutes sofridos',
+                                  goalkeeper['shots_faced'],
+                                ),
                                 _buildStatChip('Defesas', goalkeeper['saves']),
-                                _buildStatChip('Gols sofridos', goalkeeper['goals_conceded']),
-                                _buildStatChip('% Defesa', goalkeeper['save_percentage']),
-                                _buildStatChip('Chutes 9M', goalkeeper['shots_faced_9m']),
-                                _buildStatChip('Defesas 9M', goalkeeper['saves_9m']),
-                                _buildStatChip('% Defesa 9M', goalkeeper['save_percentage_9m']),
-                                _buildStatChip('Chutes 7M', goalkeeper['shots_faced_7m']),
-                                _buildStatChip('Defesas 7M', goalkeeper['saves_7m']),
-                                _buildStatChip('% Defesa 7M', goalkeeper['save_percentage_7m']),
+                                _buildStatChip(
+                                  'Gols sofridos',
+                                  goalkeeper['goals_conceded'],
+                                ),
+                                _buildStatChip(
+                                  '% Defesa',
+                                  goalkeeper['save_percentage'],
+                                ),
+                                _buildStatChip(
+                                  'Chutes 9M',
+                                  goalkeeper['shots_faced_9m'],
+                                ),
+                                _buildStatChip(
+                                  'Defesas 9M',
+                                  goalkeeper['saves_9m'],
+                                ),
+                                _buildStatChip(
+                                  '% Defesa 9M',
+                                  goalkeeper['save_percentage_9m'],
+                                ),
+                                _buildStatChip(
+                                  'Chutes 7M',
+                                  goalkeeper['shots_faced_7m'],
+                                ),
+                                _buildStatChip(
+                                  'Defesas 7M',
+                                  goalkeeper['saves_7m'],
+                                ),
+                                _buildStatChip(
+                                  '% Defesa 7M',
+                                  goalkeeper['save_percentage_7m'],
+                                ),
                               ],
                             ),
                           ],
@@ -909,7 +979,6 @@ Widget _buildPlayerGoalZoneGroupCard({
                           title: 'Mapa das defesas no gol',
                         ),
                         _buildInfoBlock(
-                        
                           title: 'Zona de chute → Zona no gol sofrido',
                           children: goalZones.isEmpty
                               ? [const Text('Sem dados de zona no gol.')]
@@ -977,8 +1046,9 @@ Widget _buildPlayerGoalZoneGroupCard({
               child: AthletePhotoAvatar(
                 photoUrl: photoUrl,
                 size: 42,
-                fallbackIcon:
-                    isGoalkeeper ? Icons.sports_handball : Icons.person_outline,
+                fallbackIcon: isGoalkeeper
+                    ? Icons.sports_handball
+                    : Icons.person_outline,
               ),
             ),
             const SizedBox(width: 12),
@@ -1000,10 +1070,7 @@ Widget _buildPlayerGoalZoneGroupCard({
                     subtitle,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.grey.shade700,
-                      fontSize: 13,
-                    ),
+                    style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
                   ),
                 ],
               ),
@@ -1097,24 +1164,18 @@ Widget _buildPlayerGoalZoneGroupCard({
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     if (_errorMessage != null) {
       return Scaffold(
-        appBar: AppBar(
-          title: const Text('Estatísticas da Partida'),
-        ),
+        appBar: AppBar(title: const Text('Estatísticas da Partida')),
         body: Center(child: Text(_errorMessage!)),
       );
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Estatísticas da Partida'),
-      ),
+      appBar: AppBar(title: const Text('Estatísticas da Partida')),
       backgroundColor: const Color(0xFFF5F6F8),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),

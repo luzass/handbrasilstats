@@ -45,6 +45,7 @@ class _EditShotEventPageState extends State<EditShotEventPage> {
   late int? _goalZoneId;
   late String _shotResult;
   late String _attackContext;
+  late bool _possessionRetained;
   late String _period;
   late int _minute;
   late int _second;
@@ -60,6 +61,7 @@ class _EditShotEventPageState extends State<EditShotEventPage> {
     _goalZoneId = widget.event['goal_zone_id'] as int?;
     _shotResult = widget.event['shot_result'] as String? ?? 'goal';
     _attackContext = widget.event['attack_context'] as String? ?? 'normal';
+    _possessionRetained = widget.event['possession_retained'] == true;
     _period = widget.event['period'] as String? ?? 'first_half';
     _minute = widget.event['minute'] as int? ?? 0;
     _second = widget.event['second'] as int? ?? 0;
@@ -136,6 +138,7 @@ class _EditShotEventPageState extends State<EditShotEventPage> {
           'goal_zone_id': _goalZoneIsRequired(_shotResult) ? _goalZoneId : null,
           'shot_result': _shotResult,
           'attack_context': _shotResult == 'goal' ? _attackContext : 'normal',
+          'possession_retained': _shotResult != 'goal' && _possessionRetained,
           'period': _period,
           'minute': _minute,
           'second': _second,
@@ -328,6 +331,7 @@ class _EditShotEventPageState extends State<EditShotEventPage> {
               onChanged: (value) {
                 setState(() {
                   _shotResult = value!;
+                  _possessionRetained = false;
                   if (_shotResult != 'goal') {
                     _attackContext = 'normal';
                   }
@@ -337,6 +341,12 @@ class _EditShotEventPageState extends State<EditShotEventPage> {
                 });
               },
             ),
+            if (_shotResult != 'goal')
+              SwitchListTile(
+                title: const Text('Ataque recuperou a bola'),
+                value: _possessionRetained,
+                onChanged: (value) => setState(() => _possessionRetained = value),
+              ),
             if (_shotResult == 'goal') ...[
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(

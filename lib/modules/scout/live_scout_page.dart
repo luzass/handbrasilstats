@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -19,10 +18,7 @@ import 'edit_shot_event_page.dart';
 class LiveScoutPage extends StatefulWidget {
   final MatchModel match;
 
-  const LiveScoutPage({
-    super.key,
-    required this.match,
-  });
+  const LiveScoutPage({super.key, required this.match});
 
   @override
   State<LiveScoutPage> createState() => _LiveScoutPageState();
@@ -34,6 +30,7 @@ class _ShotDraft {
   final int? goalZoneId;
   final String? result;
   final String attackContext;
+  final bool possessionRetained;
 
   const _ShotDraft({
     this.playerId,
@@ -41,6 +38,7 @@ class _ShotDraft {
     this.goalZoneId,
     this.result,
     this.attackContext = 'normal',
+    this.possessionRetained = false,
   });
 
   _ShotDraft copyWith({
@@ -52,6 +50,7 @@ class _ShotDraft {
     bool clearGoalZoneId = false,
     String? result,
     String? attackContext,
+    bool? possessionRetained,
   }) {
     return _ShotDraft(
       playerId: clearPlayerId ? null : (playerId ?? this.playerId),
@@ -59,6 +58,7 @@ class _ShotDraft {
       goalZoneId: clearGoalZoneId ? null : (goalZoneId ?? this.goalZoneId),
       result: result ?? this.result,
       attackContext: attackContext ?? this.attackContext,
+      possessionRetained: possessionRetained ?? this.possessionRetained,
     );
   }
 }
@@ -105,8 +105,12 @@ class _LiveScoutPageState extends State<LiveScoutPage> {
   String? _currentHomeGoalkeeperId;
   String? _currentAwayGoalkeeperId;
 
-  final ValueNotifier<_ShotDraft> _leftShotDraft = ValueNotifier(const _ShotDraft());
-  final ValueNotifier<_ShotDraft> _rightShotDraft = ValueNotifier(const _ShotDraft());
+  final ValueNotifier<_ShotDraft> _leftShotDraft = ValueNotifier(
+    const _ShotDraft(),
+  );
+  final ValueNotifier<_ShotDraft> _rightShotDraft = ValueNotifier(
+    const _ShotDraft(),
+  );
 
   String? _leftMatchEventPlayerId;
   String _leftMatchEventType = 'suspension_2min';
@@ -135,10 +139,12 @@ class _LiveScoutPageState extends State<LiveScoutPage> {
   Future<void> _loadData() async {
     try {
       final teamsResponse = await _supabase
-    .from('teams')
-    .select('id, name, shield_url');
+          .from('teams')
+          .select('id, name, shield_url');
 
-      final playersResponse = await _supabase.from('players').select('id, full_name');
+      final playersResponse = await _supabase
+          .from('players')
+          .select('id, full_name');
 
       final matchPlayersResponse = await _supabase
           .from('match_players')
@@ -150,13 +156,21 @@ class _LiveScoutPageState extends State<LiveScoutPage> {
 
       final matchResponse = await _supabase
           .from('matches')
-          .select('score_home, score_away, current_period, current_minute, current_second')
+          .select(
+            'score_home, score_away, current_period, current_minute, current_second',
+          )
           .eq('id', widget.match.id)
           .single();
 
-      final shotEventHistory = await _shotRepository.getMatchEvents(widget.match.id);
-      final matchEventHistory = await _matchEventRepository.getMatchEvents(widget.match.id);
-      final liveStats = await _matchLiveStatsRepository.getMatchLiveStats(widget.match.id);
+      final shotEventHistory = await _shotRepository.getMatchEvents(
+        widget.match.id,
+      );
+      final matchEventHistory = await _matchEventRepository.getMatchEvents(
+        widget.match.id,
+      );
+      final liveStats = await _matchLiveStatsRepository.getMatchLiveStats(
+        widget.match.id,
+      );
 
       final teamMap = <String, String>{};
       final shieldMap = <String, String?>{};
@@ -235,13 +249,16 @@ class _LiveScoutPageState extends State<LiveScoutPage> {
         _shotEventHistory = shotEventHistory;
         _matchEventHistory = matchEventHistory;
         _liveStats = liveStats;
-        _currentHomeGoalkeeperId =
-            homeGoalkeepers.isNotEmpty ? homeGoalkeepers.first['id'] as String : null;
-        _currentAwayGoalkeeperId =
-            awayGoalkeepers.isNotEmpty ? awayGoalkeepers.first['id'] as String : null;
+        _currentHomeGoalkeeperId = homeGoalkeepers.isNotEmpty
+            ? homeGoalkeepers.first['id'] as String
+            : null;
+        _currentAwayGoalkeeperId = awayGoalkeepers.isNotEmpty
+            ? awayGoalkeepers.first['id'] as String
+            : null;
         _scoreHome = matchResponse['score_home'] as int? ?? 0;
         _scoreAway = matchResponse['score_away'] as int? ?? 0;
-        _currentPeriod = (matchResponse['current_period'] as String?) ?? 'first_half';
+        _currentPeriod =
+            (matchResponse['current_period'] as String?) ?? 'first_half';
         _currentMinute = matchResponse['current_minute'] as int? ?? 0;
         _currentSecond = matchResponse['current_second'] as int? ?? 0;
         _isLoading = false;
@@ -302,11 +319,14 @@ class _LiveScoutPageState extends State<LiveScoutPage> {
 
   Future<void> _syncClockToMatch() async {
     try {
-      await _supabase.from('matches').update({
-        'current_period': _currentPeriod,
-        'current_minute': _currentMinute,
-        'current_second': _currentSecond,
-      }).eq('id', widget.match.id);
+      await _supabase
+          .from('matches')
+          .update({
+            'current_period': _currentPeriod,
+            'current_minute': _currentMinute,
+            'current_second': _currentSecond,
+          })
+          .eq('id', widget.match.id);
     } catch (_) {}
   }
 
@@ -346,14 +366,18 @@ class _LiveScoutPageState extends State<LiveScoutPage> {
     });
   }
 
-  void _scheduleShotRefresh({Duration delay = const Duration(milliseconds: 250)}) {
+  void _scheduleShotRefresh({
+    Duration delay = const Duration(milliseconds: 250),
+  }) {
     _shotRefreshTimer?.cancel();
     _shotRefreshTimer = Timer(delay, () {
       unawaited(_refreshAfterShotMutation());
     });
   }
 
-  void _scheduleGenericRefresh({Duration delay = const Duration(milliseconds: 250)}) {
+  void _scheduleGenericRefresh({
+    Duration delay = const Duration(milliseconds: 250),
+  }) {
     _genericRefreshTimer?.cancel();
     _genericRefreshTimer = Timer(delay, () {
       unawaited(_refreshAfterGenericMutation());
@@ -378,10 +402,7 @@ class _LiveScoutPageState extends State<LiveScoutPage> {
 
   void _optimisticallyApplyShotEvent(ShotEventModel event) {
     final tempId = 'local-shot-${DateTime.now().microsecondsSinceEpoch}';
-    final eventMap = {
-      'id': tempId,
-      ...event.toInsertMap(),
-    };
+    final eventMap = {'id': tempId, ...event.toInsertMap()};
 
     setState(() {
       _shotEventHistory = [eventMap, ..._shotEventHistory];
@@ -397,10 +418,7 @@ class _LiveScoutPageState extends State<LiveScoutPage> {
 
   void _optimisticallyApplyGenericEvent(MatchEventModel event) {
     final tempId = 'local-match-${DateTime.now().microsecondsSinceEpoch}';
-    final eventMap = {
-      'id': tempId,
-      ...event.toInsertMap(),
-    };
+    final eventMap = {'id': tempId, ...event.toInsertMap()};
 
     setState(() {
       _matchEventHistory = [eventMap, ..._matchEventHistory];
@@ -448,7 +466,9 @@ class _LiveScoutPageState extends State<LiveScoutPage> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Evento da partida desfeito com sucesso.')),
+        const SnackBar(
+          content: Text('Evento da partida desfeito com sucesso.'),
+        ),
       );
     } catch (e) {
       setState(() {
@@ -614,11 +634,19 @@ class _LiveScoutPageState extends State<LiveScoutPage> {
   }
 
   bool _leftGenericNeedsPlayer() {
-    return _leftMatchEventType != 'timeout';
+    return !const {
+      'timeout',
+      'pass_error',
+      'technical_error',
+    }.contains(_leftMatchEventType);
   }
 
   bool _rightGenericNeedsPlayer() {
-    return _rightMatchEventType != 'timeout';
+    return !const {
+      'timeout',
+      'pass_error',
+      'technical_error',
+    }.contains(_rightMatchEventType);
   }
 
   KeyEventResult _handleScoutHotkeys(FocusNode node, KeyEvent event) {
@@ -654,8 +682,10 @@ class _LiveScoutPageState extends State<LiveScoutPage> {
       return;
     }
 
-    final goalTargetError =
-        _goalTargetValidationMessage(draft, 'time da esquerda');
+    final goalTargetError = _goalTargetValidationMessage(
+      draft,
+      'time da esquerda',
+    );
     if (goalTargetError != null) {
       setState(() {
         _errorMessage = goalTargetError;
@@ -683,6 +713,7 @@ class _LiveScoutPageState extends State<LiveScoutPage> {
         goalZoneId: _goalZoneIsRequired(draft.result) ? draft.goalZoneId : null,
         shotType: draft.zoneId == 11 ? 'seven_meter' : 'open_play',
         shotResult: draft.result!,
+        possessionRetained: draft.result != 'goal' && draft.possessionRetained,
         attackContext: _attackContextApplies(draft.result)
             ? draft.attackContext
             : 'normal',
@@ -738,8 +769,10 @@ class _LiveScoutPageState extends State<LiveScoutPage> {
       return;
     }
 
-    final goalTargetError =
-        _goalTargetValidationMessage(draft, 'time da direita');
+    final goalTargetError = _goalTargetValidationMessage(
+      draft,
+      'time da direita',
+    );
     if (goalTargetError != null) {
       setState(() {
         _errorMessage = goalTargetError;
@@ -767,6 +800,7 @@ class _LiveScoutPageState extends State<LiveScoutPage> {
         goalZoneId: _goalZoneIsRequired(draft.result) ? draft.goalZoneId : null,
         shotType: draft.zoneId == 11 ? 'seven_meter' : 'open_play',
         shotResult: draft.result!,
+        possessionRetained: draft.result != 'goal' && draft.possessionRetained,
         attackContext: _attackContextApplies(draft.result)
             ? draft.attackContext
             : 'normal',
@@ -1047,7 +1081,9 @@ class _LiveScoutPageState extends State<LiveScoutPage> {
                 color: isSelected ? const Color(0xFFFFB74D) : Colors.white,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: isSelected ? const Color(0xFFF57C00) : Colors.grey.shade400,
+                  color: isSelected
+                      ? const Color(0xFFF57C00)
+                      : Colors.grey.shade400,
                 ),
               ),
               padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
@@ -1134,243 +1170,248 @@ class _LiveScoutPageState extends State<LiveScoutPage> {
         eventButton('red_card', 'Vermelho'),
         eventButton('blue_card', 'Azul'),
         eventButton('timeout', 'Timeout'),
+        eventButton('pass_error', 'Erro de passe'),
+        eventButton('technical_error', 'Erro técnico'),
       ],
     );
   }
 
-Widget _buildClockControls() {
-  return LayoutBuilder(
-    builder: (context, constraints) {
-      final compact = constraints.maxWidth < 760;
+  Widget _buildClockControls() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 760;
 
-      Widget periodButton(String value) {
-        final isSelected = _currentPeriod == value;
+        Widget periodButton(String value) {
+          final isSelected = _currentPeriod == value;
 
-        return ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: isSelected ? Colors.indigo : null,
-            minimumSize: compact ? const Size(72, 30) : const Size(94, 34),
-            padding: EdgeInsets.symmetric(
-              horizontal: compact ? 8 : 12,
-              vertical: compact ? 5 : 7,
-            ),
-            textStyle: TextStyle(
-              fontSize: compact ? 11 : 12,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          onPressed: () => _changePeriod(value),
-          child: Text(_periodLabel(value)),
-        );
-      }
-
-      return Container(
-        width: double.infinity,
-        padding: EdgeInsets.symmetric(
-          horizontal: compact ? 8 : 12,
-          vertical: compact ? 8 : 10,
-        ),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.grey.shade300),
-        ),
-        child: Column(
-          children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  _formattedClock(),
-                  style: TextStyle(
-                    fontSize: compact ? 22 : 26,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Chip(
-                  visualDensity: VisualDensity.compact,
-                  label: Text(_periodLabel(_currentPeriod)),
-                ),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    minimumSize: compact ? const Size(82, 30) : const Size(94, 34),
-                    padding: EdgeInsets.symmetric(
-                      horizontal: compact ? 8 : 12,
-                      vertical: compact ? 5 : 7,
-                    ),
-                  ),
-                  onPressed: _toggleClock,
-                  icon: Icon(_isClockRunning ? Icons.pause : Icons.play_arrow, size: 16),
-                  label: Text(_isClockRunning ? 'Pause' : 'Play'),
-                ),
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: compact ? const Size(64, 30) : const Size(78, 34),
-                    padding: EdgeInsets.symmetric(
-                      horizontal: compact ? 8 : 12,
-                      vertical: compact ? 5 : 7,
-                    ),
-                  ),
-                  onPressed: _resetClock,
-                  child: const Text('Reset'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: compact ? 5 : 7,
-              runSpacing: compact ? 5 : 7,
-              alignment: WrapAlignment.center,
-              children: [
-                periodButton('first_half'),
-                periodButton('second_half'),
-                periodButton('extra_time_1'),
-                periodButton('extra_time_2'),
-                periodButton('penalties'),
-              ],
-            ),
-          ],
-        ),
-      );
-    },
-  );
-}
-
-Widget _buildTeamHeader({
-  required String teamName,
-  required String? shieldUrl,
-  required bool isLeft,
-  required bool compact,
-}) {
-  final shieldSize = compact ? 34.0 : 54.0;
-
-  return SizedBox(
-    width: compact ? 108 : 180,
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        SizedBox(
-          width: shieldSize,
-          height: shieldSize,
-          child: shieldUrl != null && shieldUrl.isNotEmpty
-              ? Image.network(
-                  shieldUrl,
-                  width: shieldSize,
-                  height: shieldSize,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) {
-                    return Icon(
-                      Icons.shield_outlined,
-                      size: compact ? 28 : 44,
-                    );
-                  },
-                )
-              : Icon(
-                  Icons.shield_outlined,
-                  size: compact ? 28 : 44,
-                ),
-        ),
-        SizedBox(height: compact ? 4 : 8),
-        Text(
-          teamName,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: compact ? 11 : 15,
-            fontWeight: FontWeight.w600,
-          ),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ],
-    ),
-  );
-}
-
-Widget _buildMatchHeader({
-  required String homeName,
-  required String awayName,
-  required String? homeShieldUrl,
-  required String? awayShieldUrl,
-}) {
-  return LayoutBuilder(
-    builder: (context, constraints) {
-      final compact = constraints.maxWidth < 760;
-      final scoreSize = compact ? 34.0 : 48.0;
-      final separatorSize = compact ? 20.0 : 26.0;
-
-      return Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: compact ? 4 : 32,
-          vertical: compact ? 2 : 6,
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: _buildTeamHeader(
-                  teamName: homeName,
-                  shieldUrl: homeShieldUrl,
-                  isLeft: true,
-                  compact: compact,
-                ),
+          return ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: isSelected ? Colors.indigo : null,
+              minimumSize: compact ? const Size(72, 30) : const Size(94, 34),
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 8 : 12,
+                vertical: compact ? 5 : 7,
+              ),
+              textStyle: TextStyle(
+                fontSize: compact ? 11 : 12,
+                fontWeight: FontWeight.w700,
               ),
             ),
-            SizedBox(width: compact ? 10 : 24),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '$_scoreHome',
-                  style: TextStyle(
-                    fontSize: scoreSize,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 14),
-                  child: Text(
-                    'x',
+            onPressed: () => _changePeriod(value),
+            child: Text(_periodLabel(value)),
+          );
+        }
+
+        return Container(
+          width: double.infinity,
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 8 : 12,
+            vertical: compact ? 8 : 10,
+          ),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: Colors.grey.shade300),
+          ),
+          child: Column(
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    _formattedClock(),
                     style: TextStyle(
-                      fontSize: separatorSize,
+                      fontSize: compact ? 22 : 26,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                ),
-                Text(
-                  '$_scoreAway',
-                  style: TextStyle(
-                    fontSize: scoreSize,
-                    fontWeight: FontWeight.bold,
+                  Chip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text(_periodLabel(_currentPeriod)),
+                  ),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: compact
+                          ? const Size(82, 30)
+                          : const Size(94, 34),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: compact ? 8 : 12,
+                        vertical: compact ? 5 : 7,
+                      ),
+                    ),
+                    onPressed: _toggleClock,
+                    icon: Icon(
+                      _isClockRunning ? Icons.pause : Icons.play_arrow,
+                      size: 16,
+                    ),
+                    label: Text(_isClockRunning ? 'Pause' : 'Play'),
+                  ),
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: compact
+                          ? const Size(64, 30)
+                          : const Size(78, 34),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: compact ? 8 : 12,
+                        vertical: compact ? 5 : 7,
+                      ),
+                    ),
+                    onPressed: _resetClock,
+                    child: const Text('Reset'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: compact ? 5 : 7,
+                runSpacing: compact ? 5 : 7,
+                alignment: WrapAlignment.center,
+                children: [
+                  periodButton('first_half'),
+                  periodButton('second_half'),
+                  periodButton('extra_time_1'),
+                  periodButton('extra_time_2'),
+                  periodButton('penalties'),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildTeamHeader({
+    required String teamName,
+    required String? shieldUrl,
+    required bool isLeft,
+    required bool compact,
+  }) {
+    final shieldSize = compact ? 34.0 : 54.0;
+
+    return SizedBox(
+      width: compact ? 108 : 180,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          SizedBox(
+            width: shieldSize,
+            height: shieldSize,
+            child: shieldUrl != null && shieldUrl.isNotEmpty
+                ? Image.network(
+                    shieldUrl,
+                    width: shieldSize,
+                    height: shieldSize,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) {
+                      return Icon(
+                        Icons.shield_outlined,
+                        size: compact ? 28 : 44,
+                      );
+                    },
+                  )
+                : Icon(Icons.shield_outlined, size: compact ? 28 : 44),
+          ),
+          SizedBox(height: compact ? 4 : 8),
+          Text(
+            teamName,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: compact ? 11 : 15,
+              fontWeight: FontWeight.w600,
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMatchHeader({
+    required String homeName,
+    required String awayName,
+    required String? homeShieldUrl,
+    required String? awayShieldUrl,
+  }) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 760;
+        final scoreSize = compact ? 34.0 : 48.0;
+        final separatorSize = compact ? 20.0 : 26.0;
+
+        return Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 4 : 32,
+            vertical: compact ? 2 : 6,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: _buildTeamHeader(
+                    teamName: homeName,
+                    shieldUrl: homeShieldUrl,
+                    isLeft: true,
+                    compact: compact,
                   ),
                 ),
-              ],
-            ),
-            SizedBox(width: compact ? 10 : 24),
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: _buildTeamHeader(
-                  teamName: awayName,
-                  shieldUrl: awayShieldUrl,
-                  isLeft: false,
-                  compact: compact,
+              ),
+              SizedBox(width: compact ? 10 : 24),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '$_scoreHome',
+                    style: TextStyle(
+                      fontSize: scoreSize,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 14),
+                    child: Text(
+                      'x',
+                      style: TextStyle(
+                        fontSize: separatorSize,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '$_scoreAway',
+                    style: TextStyle(
+                      fontSize: scoreSize,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(width: compact ? 10 : 24),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: _buildTeamHeader(
+                    teamName: awayName,
+                    shieldUrl: awayShieldUrl,
+                    isLeft: false,
+                    compact: compact,
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-      );
-    },
-  );
-}
-
+            ],
+          ),
+        );
+      },
+    );
+  }
 
   String _shotResultLabel(String value) {
     switch (value) {
@@ -1428,11 +1469,14 @@ Widget _buildMatchHeader({
         return 'Azul';
       case 'timeout':
         return 'Timeout';
+      case 'pass_error':
+        return 'Erro de passe';
+      case 'technical_error':
+        return 'Erro técnico';
       default:
         return value;
     }
   }
-
 
   Widget _buildShotHistoryList() {
     if (_shotEventHistory.isEmpty) {
@@ -1476,10 +1520,15 @@ Widget _buildMatchHeader({
                 final eventId = event['id'] as String;
                 final teamId = event['team_id'] as String?;
                 final playerId = event['player_id'] as String?;
-                final attackContext = event['attack_context'] as String? ?? 'normal';
+                final attackContext =
+                    event['attack_context'] as String? ?? 'normal';
 
-                final teamName = teamId != null ? (_teamNames[teamId] ?? teamId) : '-';
-                final playerName = playerId != null ? (_playerNames[playerId] ?? playerId) : '-';
+                final teamName = teamId != null
+                    ? (_teamNames[teamId] ?? teamId)
+                    : '-';
+                final playerName = playerId != null
+                    ? (_playerNames[playerId] ?? playerId)
+                    : '-';
 
                 final zoneId = event['zone_id'];
                 final goalZoneId = event['goal_zone_id'];
@@ -1508,7 +1557,9 @@ Widget _buildMatchHeader({
                         tooltip: 'Editar evento',
                       ),
                       IconButton(
-                        onPressed: _isDeletingEvent ? null : () => _deleteShotEvent(eventId),
+                        onPressed: _isDeletingEvent
+                            ? null
+                            : () => _deleteShotEvent(eventId),
                         icon: const Icon(Icons.undo),
                         tooltip: 'Desfazer evento',
                       ),
@@ -1566,13 +1617,25 @@ Widget _buildMatchHeader({
                 final teamId = event['team_id'] as String?;
                 final playerId = event['player_id'] as String?;
 
-                final teamName = teamId != null ? (_teamNames[teamId] ?? teamId) : '-';
-                final playerName = playerId != null ? (_playerNames[playerId] ?? playerId) : 'Sem jogador';
-                final eventLabel = _genericEventLabel(event['event_type'] as String? ?? '-');
+                final teamName = teamId != null
+                    ? (_teamNames[teamId] ?? teamId)
+                    : '-';
+                final playerName = playerId != null
+                    ? (_playerNames[playerId] ?? playerId)
+                    : '';
+                final eventLabel = _genericEventLabel(
+                  event['event_type'] as String? ?? '-',
+                );
 
                 return ListTile(
                   dense: true,
-                  title: Text('$teamName | $playerName | $eventLabel'),
+                  title: Text(
+                    [
+                      teamName,
+                      if (playerName.isNotEmpty) playerName,
+                      eventLabel,
+                    ].join(' | '),
+                  ),
                   subtitle: Text(formatTime(event)),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -1583,7 +1646,9 @@ Widget _buildMatchHeader({
                         tooltip: 'Editar evento',
                       ),
                       IconButton(
-                        onPressed: _isDeletingEvent ? null : () => _deleteGenericEvent(eventId),
+                        onPressed: _isDeletingEvent
+                            ? null
+                            : () => _deleteGenericEvent(eventId),
                         icon: const Icon(Icons.undo),
                         tooltip: 'Desfazer evento',
                       ),
@@ -1618,7 +1683,7 @@ Widget _buildMatchHeader({
             Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                'Eventos disciplinares - $title',
+                'Eventos do time e disciplina - $title',
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
@@ -1671,7 +1736,7 @@ Widget _buildMatchHeader({
                 onPressed: isSaving ? null : onSave,
                 child: isSaving
                     ? const CircularProgressIndicator()
-                    : const Text('Salvar evento disciplinar'),
+                    : const Text('Salvar evento da partida'),
               ),
             ),
           ],
@@ -1692,10 +1757,7 @@ Widget _buildMatchHeader({
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF07152D),
-            Color(0xFF0C1F3E),
-          ],
+          colors: [Color(0xFF07152D), Color(0xFF0C1F3E)],
         ),
         borderRadius: BorderRadius.circular(compact ? 12 : 16),
         border: Border.all(color: const Color(0xFF173A66)),
@@ -1738,6 +1800,8 @@ Widget _buildMatchHeader({
     required ValueChanged<String> onResultChanged,
     required String selectedAttackContext,
     required ValueChanged<String> onAttackContextChanged,
+    required bool selectedPossessionRetained,
+    required ValueChanged<bool> onPossessionRetainedChanged,
     required VoidCallback onSave,
     required bool isSaving,
     required String? selectedGenericPlayerId,
@@ -1838,6 +1902,16 @@ Widget _buildMatchHeader({
                     compact: compact,
                   ),
                 ],
+                if (selectedResult != null && selectedResult != 'goal')
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Ataque recuperou a bola'),
+                    subtitle: const Text(
+                      'Ative se o mesmo time manteve a posse.',
+                    ),
+                    value: selectedPossessionRetained,
+                    onChanged: onPossessionRetainedChanged,
+                  ),
                 SizedBox(height: compact ? 8 : 12),
                 SizedBox(
                   width: double.infinity,
@@ -1906,7 +1980,9 @@ Widget _buildMatchHeader({
               color: selected ? const Color(0xFF00796B) : Colors.white,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: selected ? const Color(0xFF00796B) : Colors.grey.shade300,
+                color: selected
+                    ? const Color(0xFF00796B)
+                    : Colors.grey.shade300,
               ),
             ),
             child: Row(
@@ -1993,10 +2069,19 @@ Widget _buildMatchHeader({
                 onResultChanged: (value) {
                   _leftShotDraft.value = draft.copyWith(
                     result: value,
-                    attackContext: value == 'goal' ? draft.attackContext : 'normal',
+                    possessionRetained: value == draft.result && draft.possessionRetained,
+                    attackContext: value == 'goal'
+                        ? draft.attackContext
+                        : 'normal',
                   );
                 },
                 selectedAttackContext: draft.attackContext,
+                selectedPossessionRetained: draft.possessionRetained,
+                onPossessionRetainedChanged: (value) {
+                  _leftShotDraft.value = draft.copyWith(
+                    possessionRetained: value,
+                  );
+                },
                 onAttackContextChanged: (value) {
                   _leftShotDraft.value = draft.copyWith(attackContext: value);
                 },
@@ -2050,10 +2135,19 @@ Widget _buildMatchHeader({
                 onResultChanged: (value) {
                   _rightShotDraft.value = draft.copyWith(
                     result: value,
-                    attackContext: value == 'goal' ? draft.attackContext : 'normal',
+                    possessionRetained: value == draft.result && draft.possessionRetained,
+                    attackContext: value == 'goal'
+                        ? draft.attackContext
+                        : 'normal',
                   );
                 },
                 selectedAttackContext: draft.attackContext,
+                selectedPossessionRetained: draft.possessionRetained,
+                onPossessionRetainedChanged: (value) {
+                  _rightShotDraft.value = draft.copyWith(
+                    possessionRetained: value,
+                  );
+                },
                 onAttackContextChanged: (value) {
                   _rightShotDraft.value = draft.copyWith(attackContext: value);
                 },
@@ -2087,18 +2181,14 @@ Widget _buildMatchHeader({
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     final homeName = _teamNames[widget.match.homeTeamId] ?? 'Time A';
     final awayName = _teamNames[widget.match.awayTeamId] ?? 'Time B';
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Scout ao vivo'),
-      ),
+      appBar: AppBar(title: const Text('Scout ao vivo')),
       body: Focus(
         focusNode: _pageFocusNode,
         autofocus: true,
@@ -2116,7 +2206,7 @@ Widget _buildMatchHeader({
               const SizedBox(height: 8),
               _buildClockControls(),
               const SizedBox(height: 8),
-             
+
               LayoutBuilder(
                 builder: (context, constraints) {
                   final vertical = constraints.maxWidth < 720;
@@ -2165,38 +2255,42 @@ Widget _buildMatchHeader({
 
                   if (constraints.maxWidth < 700) {
                     final homeIsActive = _activeMobileTeam == 'home';
-                    final activeGoalkeeperField = DropdownButtonFormField<String>(
-                      initialValue: homeIsActive
-                          ? _currentAwayGoalkeeperId
-                          : _currentHomeGoalkeeperId,
-                      decoration: InputDecoration(
-                        labelText: homeIsActive
-                            ? 'Goleiro defendendo - $awayName'
-                            : 'Goleiro defendendo - $homeName',
-                        border: const OutlineInputBorder(),
-                        isDense: true,
-                      ),
-                      items: (homeIsActive ? _awayGoalkeepers : _homeGoalkeepers)
-                          .map(
-                            (item) => DropdownMenuItem<String>(
-                              value: item['id'] as String,
-                              child: Text(
-                                item['full_name'] as String,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (value) {
-                        setState(() {
-                          if (homeIsActive) {
-                            _currentAwayGoalkeeperId = value;
-                          } else {
-                            _currentHomeGoalkeeperId = value;
-                          }
-                        });
-                      },
-                    );
+                    final activeGoalkeeperField =
+                        DropdownButtonFormField<String>(
+                          initialValue: homeIsActive
+                              ? _currentAwayGoalkeeperId
+                              : _currentHomeGoalkeeperId,
+                          decoration: InputDecoration(
+                            labelText: homeIsActive
+                                ? 'Goleiro defendendo - $awayName'
+                                : 'Goleiro defendendo - $homeName',
+                            border: const OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          items:
+                              (homeIsActive
+                                      ? _awayGoalkeepers
+                                      : _homeGoalkeepers)
+                                  .map(
+                                    (item) => DropdownMenuItem<String>(
+                                      value: item['id'] as String,
+                                      child: Text(
+                                        item['full_name'] as String,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                          onChanged: (value) {
+                            setState(() {
+                              if (homeIsActive) {
+                                _currentAwayGoalkeeperId = value;
+                              } else {
+                                _currentHomeGoalkeeperId = value;
+                              }
+                            });
+                          },
+                        );
 
                     return Column(
                       children: [
@@ -2255,7 +2349,9 @@ Widget _buildMatchHeader({
                         players: _homePlayers,
                         selectedPlayerId: draft.playerId,
                         onPlayerChanged: (value) {
-                          _leftShotDraft.value = draft.copyWith(playerId: value);
+                          _leftShotDraft.value = draft.copyWith(
+                            playerId: value,
+                          );
                         },
                         selectedZoneId: draft.zoneId,
                         onZoneSelected: (value) {
@@ -2273,12 +2369,23 @@ Widget _buildMatchHeader({
                         onResultChanged: (value) {
                           _leftShotDraft.value = draft.copyWith(
                             result: value,
-                            attackContext: value == 'goal' ? draft.attackContext : 'normal',
+                            possessionRetained: value == draft.result && draft.possessionRetained,
+                            attackContext: value == 'goal'
+                                ? draft.attackContext
+                                : 'normal',
                           );
                         },
                         selectedAttackContext: draft.attackContext,
+                        selectedPossessionRetained: draft.possessionRetained,
+                        onPossessionRetainedChanged: (value) {
+                          _leftShotDraft.value = draft.copyWith(
+                            possessionRetained: value,
+                          );
+                        },
                         onAttackContextChanged: (value) {
-                          _leftShotDraft.value = draft.copyWith(attackContext: value);
+                          _leftShotDraft.value = draft.copyWith(
+                            attackContext: value,
+                          );
                         },
                         onSave: _saveLeftEvent,
                         isSaving: _isSavingLeft,
@@ -2312,7 +2419,9 @@ Widget _buildMatchHeader({
                         players: _awayPlayers,
                         selectedPlayerId: draft.playerId,
                         onPlayerChanged: (value) {
-                          _rightShotDraft.value = draft.copyWith(playerId: value);
+                          _rightShotDraft.value = draft.copyWith(
+                            playerId: value,
+                          );
                         },
                         selectedZoneId: draft.zoneId,
                         onZoneSelected: (value) {
@@ -2330,12 +2439,23 @@ Widget _buildMatchHeader({
                         onResultChanged: (value) {
                           _rightShotDraft.value = draft.copyWith(
                             result: value,
-                            attackContext: value == 'goal' ? draft.attackContext : 'normal',
+                            possessionRetained: value == draft.result && draft.possessionRetained,
+                            attackContext: value == 'goal'
+                                ? draft.attackContext
+                                : 'normal',
                           );
                         },
                         selectedAttackContext: draft.attackContext,
+                        selectedPossessionRetained: draft.possessionRetained,
+                        onPossessionRetainedChanged: (value) {
+                          _rightShotDraft.value = draft.copyWith(
+                            possessionRetained: value,
+                          );
+                        },
                         onAttackContextChanged: (value) {
-                          _rightShotDraft.value = draft.copyWith(attackContext: value);
+                          _rightShotDraft.value = draft.copyWith(
+                            attackContext: value,
+                          );
                         },
                         onSave: _saveRightEvent,
                         isSaving: _isSavingRight,
@@ -2376,10 +2496,7 @@ Widget _buildMatchHeader({
 
                   return SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
-                    child: SizedBox(
-                      width: 820,
-                      child: row,
-                    ),
+                    child: SizedBox(width: 820, child: row),
                   );
                 },
               ),
@@ -2395,4 +2512,3 @@ Widget _buildMatchHeader({
     );
   }
 }
-

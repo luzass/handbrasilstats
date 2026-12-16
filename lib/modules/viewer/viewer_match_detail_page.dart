@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../models/player_model.dart';
@@ -8,6 +10,7 @@ import '../../repositories/player_repository.dart';
 import '../../repositories/shot_event_repository.dart';
 import '../../repositories/viewer_repository.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/offensive_possessions.dart';
 import '../../widgets/athlete_photo_avatar.dart';
 
 class ViewerMatchDetailPage extends StatefulWidget {
@@ -39,11 +42,56 @@ class _ViewerMatchDetailPageState extends State<ViewerMatchDetailPage> {
   List<Map<String, dynamic>> _matchEvents = [];
   Map<String, String?> _playerPhotoUrls = {};
   Map<String, String> _playerNames = {};
+  Timer? _refreshTimer;
+  bool _refreshing = false;
+  DateTime? _lastUpdated;
+  String? _refreshError;
 
   @override
   void initState() {
     super.initState();
     _loadData();
+    _refreshTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (!_isLoading && _currentMatch.status != 'finalizado') {
+        _refreshLive();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refreshLive() async {
+    if (_refreshing) return;
+    _refreshing = true;
+    try {
+      final results = await Future.wait([
+        _viewerRepository.getMatchById(widget.match.id),
+        _statsRepository.getMatchLiveStats(widget.match.id),
+        _statsRepository.getMatchGoalkeeperStats(widget.match.id),
+        _statsRepository.getMatchPlayerStats(widget.match.id),
+        _shotEventRepository.getMatchEvents(widget.match.id),
+        _matchEventRepository.getMatchEvents(widget.match.id),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _match = results[0] as ViewerMatchModel? ?? _match;
+        _liveStats = results[1] as List<Map<String, dynamic>>;
+        _goalkeeperStats = results[2] as List<Map<String, dynamic>>;
+        _playerStats = results[3] as List<Map<String, dynamic>>;
+        _shotEvents = results[4] as List<Map<String, dynamic>>;
+        _matchEvents = results[5] as List<Map<String, dynamic>>;
+        _lastUpdated = DateTime.now();
+        _refreshError = null;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _refreshError = 'Falha ao atualizar. Tentando novamente.');
+    } finally {
+      _refreshing = false;
+    }
   }
 
   Future<void> _loadData() async {
@@ -77,6 +125,7 @@ class _ViewerMatchDetailPageState extends State<ViewerMatchDetailPage> {
         _matchEvents = results[5] as List<Map<String, dynamic>>;
         _playerPhotoUrls = photoMap;
         _playerNames = playerNames;
+        _lastUpdated = DateTime.now();
         _isLoading = false;
       });
     } catch (e) {
@@ -931,6 +980,53 @@ class _ViewerMatchDetailPageState extends State<ViewerMatchDetailPage> {
     );
   }
 
+  Widget _buildBroadcastPanel() {
+    final match = _currentMatch;
+    final home = OffensivePossessions.fromEvents(match.homeTeamId, _shotEvents, _matchEvents);
+    final away = OffensivePossessions.fromEvents(match.awayTeamId, _shotEvents, _matchEvents);
+    String saves(String teamId) {
+      final total = _goalkeeperStats.where((r) => r['team_id'] == teamId)
+          .fold<int>(0, (n, r) => n + ((r['saves'] as num?)?.toInt() ?? 0));
+      final faced = _goalkeeperStats.where((r) => r['team_id'] == teamId)
+          .fold<int>(0, (n, r) => n + ((r['shots_faced'] as num?)?.toInt() ?? 0));
+      return faced == 0 ? '$total' : '$total (${(total * 100 / faced).toStringAsFixed(1)}%)';
+    }
+    Widget row(String label, String a, String b) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(children: [
+        Expanded(child: Text(a, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+        Expanded(flex: 2, child: Text(label, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70))),
+        Expanded(child: Text(b, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+      ]),
+    );
+    String pct(double n) => '${n.toStringAsFixed(1)}%';
+    int shots(String id, [String? result]) => _shotEvents.where((s) =>
+        s['team_id'] == id && (result == null || s['shot_result'] == result)).length;
+    int counter(String id) => _shotEvents.where((s) => s['team_id'] == id &&
+        s['shot_result'] == 'goal' && s['attack_context'] == 'contra_ataque').length;
+    return _darkSurface(
+      padding: const EdgeInsets.all(18),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('Central de transmissão', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
+        Row(children: [
+          Expanded(child: Text(_refreshError ?? 'Atualizado ${_lastUpdated == null ? "-" : TimeOfDay.fromDateTime(_lastUpdated!).format(context)}', style: const TextStyle(color: Colors.white60))),
+          IconButton(onPressed: _refreshing ? null : _refreshLive, tooltip: 'Atualizar agora', icon: const Icon(Icons.refresh, color: Colors.white)),
+        ]),
+        row('Equipe', match.homeTeamName, match.awayTeamName),
+        row('Gols', '${home.goals}', '${away.goals}'),
+        row('Arremessos', '${shots(match.homeTeamId)}', '${shots(match.awayTeamId)}'),
+        row('Aproveitamento', pct(shots(match.homeTeamId) == 0 ? 0 : home.goals * 100 / shots(match.homeTeamId)), pct(shots(match.awayTeamId) == 0 ? 0 : away.goals * 100 / shots(match.awayTeamId))),
+        row('Defesas do goleiro', saves(match.homeTeamId), saves(match.awayTeamId)),
+        row('Gols de contra-ataque', '${counter(match.homeTeamId)}', '${counter(match.awayTeamId)}'),
+        row('Posses encerradas', '${home.total}', '${away.total}'),
+        row('Erro de passe', '${home.passErrors}', '${away.passErrors}'),
+        row('Erro técnico', '${home.technicalErrors}', '${away.technicalErrors}'),
+        row('Turnovers', '${home.turnovers}', '${away.turnovers}'),
+        row('Eficiência ofensiva', pct(home.efficiency), pct(away.efficiency)),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -955,6 +1051,8 @@ class _ViewerMatchDetailPageState extends State<ViewerMatchDetailPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             _buildHeader(),
+                            const SizedBox(height: 18),
+                            _buildBroadcastPanel(),
                             const SizedBox(height: 18),
                             _buildGeneralStatsCard(),
                             const SizedBox(height: 18),

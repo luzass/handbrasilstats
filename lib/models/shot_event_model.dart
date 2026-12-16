@@ -16,6 +16,7 @@ class ShotEventModel {
   final int sequenceOrder;
   final String? createdBy;
   final String? notes;
+  final bool possessionRetained;
 
   const ShotEventModel({
     required this.id,
@@ -35,6 +36,7 @@ class ShotEventModel {
     required this.sequenceOrder,
     required this.createdBy,
     required this.notes,
+    this.possessionRetained = false,
   });
 
   Map<String, dynamic> toInsertMap() {
@@ -55,6 +57,7 @@ class ShotEventModel {
       'sequence_order': sequenceOrder,
       'created_by': createdBy,
       'notes': notes,
+      'possession_retained': possessionRetained,
     };
   }
 }
