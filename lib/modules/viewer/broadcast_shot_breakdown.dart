@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../models/match_goal_zone_breakdown_model.dart';
+import '../../widgets/shot_goal_heatmap_court_widget.dart';
+
 class BroadcastShotBreakdown extends StatefulWidget {
   final String teamId;
   final String teamName;
@@ -20,7 +23,7 @@ class BroadcastShotBreakdown extends StatefulWidget {
 
 class _BroadcastShotBreakdownState extends State<BroadcastShotBreakdown> {
   String? _playerId;
-  static const _zoneOrder = [1, 4, 7, 2, 5, 8, 3, 6, 9];
+  int? _originZone;
 
   @override
   Widget build(BuildContext context) {
@@ -32,13 +35,13 @@ class _BroadcastShotBreakdownState extends State<BroadcastShotBreakdown> {
     final selected = names.containsKey(_playerId) ? _playerId : null;
     final teamShots = widget.shots.where((s) => s['team_id'] == widget.teamId &&
         s['deleted_at'] == null).toList();
-    final shots = teamShots.where((s) => selected == null || s['player_id'] == selected).toList();
+    final playerShots = teamShots.where((s) => selected == null || s['player_id'] == selected).toList();
+    final shots = playerShots.where((s) => _originZone == null || s['zone_id'] == _originZone).toList();
     int goals(Iterable<Map<String, dynamic>> list) => list.where((s) => s['shot_result'] == 'goal').length;
-    final origins = <int, List<Map<String, dynamic>>>{};
-    for (final shot in shots) {
-      final zone = (shot['zone_id'] as num?)?.toInt();
-      if (zone != null) origins.putIfAbsent(zone, () => []).add(shot);
-    }
+    final goalBreakdown = [
+      for (var zone = 1; zone <= 9; zone++)
+        _goalBreakdown(zone, shots, goals),
+    ];
     const textStyle = TextStyle(color: Colors.white, fontWeight: FontWeight.w700);
     return Container(
       width: double.infinity,
@@ -56,34 +59,60 @@ class _BroadcastShotBreakdownState extends State<BroadcastShotBreakdown> {
             for (final entry in names.entries)
               DropdownMenuItem(value: entry.key, child: Text(entry.value, style: textStyle, overflow: TextOverflow.ellipsis)),
           ],
-          onChanged: (id) => setState(() => _playerId = id == null || id.isEmpty ? null : id),
+          onChanged: (id) => setState(() {
+            _playerId = id == null || id.isEmpty ? null : id;
+            _originZone = null;
+          }),
         ),
-        Text('${goals(shots)} gols / ${shots.length} chutes  |  '
-            '${shots.isEmpty ? "0" : (goals(shots) * 100 / shots.length).toStringAsFixed(1)}%', style: textStyle),
+        Text('${goals(playerShots)} gols / ${playerShots.length} chutes  |  '
+            '${playerShots.isEmpty ? "0" : (goals(playerShots) * 100 / playerShots.length).toStringAsFixed(1)}%', style: textStyle),
         const SizedBox(height: 6),
         Wrap(spacing: 12, runSpacing: 4, children: [
           for (final result in const [('saved', 'Defesas'), ('out', 'Fora'), ('post', 'Trave'), ('blocked', 'Bloqueados')])
-            Text('${result.$2}: ${shots.where((s) => s['shot_result'] == result.$1).length}',
+            Text('${result.$2}: ${playerShots.where((s) => s['shot_result'] == result.$1).length}',
                 style: const TextStyle(color: Colors.white70)),
         ]),
         const SizedBox(height: 16),
-        const Text('Destino no gol', style: textStyle),
+        const Text('Mapa do gol', style: textStyle),
+        const Text('Selecione uma zona da quadra para filtrar o mapa.', style: TextStyle(color: Colors.white70)),
         const SizedBox(height: 8),
-        for (var row = 0; row < 3; row++)
-          Row(children: [
-            for (var col = 0; col < 3; col++)
-              Expanded(child: _cell(_zoneOrder[row * 3 + col], shots.where((s) => s['goal_zone_id'] == _zoneOrder[row * 3 + col]).toList(), goals)),
-          ]),
-        const SizedBox(height: 16),
-        const Text('Origem dos arremessos', style: textStyle),
-        if (origins.isEmpty) const Text('Sem arremessos com zona registrada.', style: TextStyle(color: Colors.white60)),
-        for (final zone in origins.keys.toList()..sort())
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Text('${zone == 11 ? "7m" : "Z${zone.toString().padLeft(2, '0')}"}: '
-                '${goals(origins[zone]!)} gols / ${origins[zone]!.length} chutes', style: const TextStyle(color: Colors.white70)),
-          ),
+        ShotGoalHeatmapCourtWidget(
+          breakdown: goalBreakdown,
+          isGoalkeeper: false,
+          selectedShotZoneId: _originZone,
+          onShotZoneSelected: (zone) => setState(() => _originZone = zone),
+        ),
+        const SizedBox(height: 8),
+        const Text('6 m: Z01 a Z05  |  7 m: separado', style: TextStyle(color: Colors.white70)),
+        const Wrap(spacing: 10, runSpacing: 4, children: [
+          Text('Sem dados', style: TextStyle(color: Colors.white70)),
+          Text('80%+ / 60%+ / 40%+ / 20%+ / abaixo de 20%', style: TextStyle(color: Colors.white70)),
+        ]),
+        Text('${goals(shots)} gols / ${shots.length} chutes na seleção', style: textStyle),
       ]),
+    );
+  }
+
+  Widget _originCard(int? zone, List<Map<String, dynamic>> shots,
+      int Function(Iterable<Map<String, dynamic>>) goals) {
+    final selected = _originZone == zone;
+    final label = zone == null ? 'Geral' : zone == 11 ? '7 m' : 'Z${zone.toString().padLeft(2, '0')}';
+    return InkWell(
+      onTap: () => setState(() => _originZone = zone),
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: 86,
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFF16775D) : const Color(0xFF26323F),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: selected ? Colors.white70 : Colors.transparent),
+        ),
+        child: Column(children: [
+          Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          Text('${goals(shots)} / ${shots.length}', style: const TextStyle(color: Colors.white70)),
+        ]),
+      ),
     );
   }
 
