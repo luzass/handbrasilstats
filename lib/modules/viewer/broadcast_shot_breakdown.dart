@@ -93,6 +93,22 @@ class _BroadcastShotBreakdownState extends State<BroadcastShotBreakdown> {
     );
   }
 
+  MatchGoalZoneBreakdownModel _goalBreakdown(
+    int zone,
+    List<Map<String, dynamic>> shots,
+    int Function(Iterable<Map<String, dynamic>>) goals,
+  ) {
+    final inZone = shots.where((shot) => shot['goal_zone_id'] == zone).toList();
+    final totalGoals = goals(inZone);
+    return MatchGoalZoneBreakdownModel(
+      goalZoneId: zone,
+      totalShots: inZone.length,
+      totalGoals: totalGoals,
+      totalSaves: inZone.where((shot) => shot['shot_result'] == 'saved').length,
+      percentage: inZone.isEmpty ? 0 : totalGoals * 100 / inZone.length,
+    );
+  }
+
   Widget _originCard(int? zone, List<Map<String, dynamic>> shots,
       int Function(Iterable<Map<String, dynamic>>) goals) {
     final selected = _originZone == zone;
