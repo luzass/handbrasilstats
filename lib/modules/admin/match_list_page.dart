@@ -3,10 +3,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../models/match_model.dart';
 import '../../repositories/match_repository.dart';
+import '../../repositories/viewer_repository.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_backdrop.dart';
 import 'match_form_page.dart';
 import 'match_players_page.dart';
+import '../viewer/viewer_match_detail_page.dart';
 
 class MatchListPage extends StatefulWidget {
   const MatchListPage({super.key});
@@ -95,6 +97,26 @@ class _MatchListPageState extends State<MatchListPage> {
 
   String _competitionLabel(String id) => _competitionNames[id] ?? id;
   String _teamLabel(String id) => _teamNames[id] ?? id;
+
+  Future<void> _openViewerPreview(MatchModel match) async {
+    try {
+      final viewerMatch = await ViewerRepository().getMatchById(match.id);
+      if (!mounted) return;
+      if (viewerMatch == null) {
+        throw StateError('Partida não encontrada');
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ViewerMatchDetailPage(match: viewerMatch),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erro ao abrir prévia do narrador: $error')),
+      );
+    }
+  }
 
   Map<String, List<MatchModel>> _groupMatchesByCompetition() {
     final grouped = <String, List<MatchModel>>{};
@@ -315,6 +337,11 @@ class _MatchListPageState extends State<MatchListPage> {
           spacing: 8,
           runSpacing: 8,
           children: [
+            TextButton.icon(
+              onPressed: () => _openViewerPreview(item),
+              icon: const Icon(Icons.visibility_outlined),
+              label: const Text('Prévia do narrador'),
+            ),
             TextButton.icon(
               onPressed: () {
                 Navigator.of(context).push(
