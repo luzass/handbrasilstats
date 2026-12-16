@@ -34,6 +34,11 @@ class _ViewerCompetitionMatchesPageState
   Timer? _refreshTimer;
   bool _refreshing = false;
 
+  bool get _isFinalFour => widget.competition.name
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9]'), '')
+      .contains('finalfour');
+
   @override
   void initState() {
     super.initState();
@@ -62,6 +67,16 @@ class _ViewerCompetitionMatchesPageState
 
   Future<void> _loadMatches() async {
     try {
+      if (_isFinalFour) {
+        final matches = await _repository.getCompetitionMatches(widget.competition.id);
+        if (!mounted) return;
+        setState(() {
+          _matches = matches;
+          _selectedTab = 'matches';
+          _isLoading = false;
+        });
+        return;
+      }
       final results = await Future.wait([
         _repository.getCompetitionMatches(widget.competition.id),
         _repository.getCompetitionDetails(widget.competition),
@@ -82,6 +97,38 @@ class _ViewerCompetitionMatchesPageState
         _isLoading = false;
       });
     }
+  }
+
+  Widget _buildFinalFourMatches() {
+    return _buildSection(
+      title: 'Jogos do Final Four',
+      subtitle: 'Semifinais, disputa de bronze e final',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final stage in const [
+            ('semifinal', 'Semifinais'),
+            ('terceiro_lugar', 'Disputa de 3º lugar'),
+            ('final', 'Final'),
+          ]) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 12, bottom: 4),
+              child: Text(stage.$2, style: const TextStyle(
+                color: Color(0xFF4FC3F7), fontSize: 17, fontWeight: FontWeight.w800,
+              )),
+            ),
+            if (!_matches.any((match) => match.matchStage == stage.$1))
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 10),
+                child: Text('Confronto ainda não cadastrado.', style: TextStyle(color: Colors.white60)),
+              )
+            else
+              for (final match in _matches.where((match) => match.matchStage == stage.$1))
+                _buildMatchRow(match),
+          ],
+        ],
+      ),
+    );
   }
 
   List<ViewerMatchModel> get _orderedMatches => _matches;
@@ -797,7 +844,7 @@ class _ViewerCompetitionMatchesPageState
                             ),
                           ),
                           const SizedBox(height: 18),
-                          Row(
+                          if (!_isFinalFour) Row(
                             children: [
                               _buildTabButton(
                                 'classification',
@@ -808,7 +855,9 @@ class _ViewerCompetitionMatchesPageState
                             ],
                           ),
                           const SizedBox(height: 18),
-                          if (_selectedTab == 'classification') ...[
+                          if (_isFinalFour)
+                            _buildFinalFourMatches()
+                          else if (_selectedTab == 'classification') ...[
                             _buildStandingsSection(),
                             const SizedBox(height: 18),
                             _buildRankingsSection(),
