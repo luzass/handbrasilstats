@@ -97,7 +97,7 @@ class WaTeamReportRepository {
       _supabase
           .from('shot_events')
           .select(
-            'match_id, team_id, player_id, goalkeeper_player_id, zone_id, goal_zone_id, shot_type, shot_result, possession_retained',
+            'match_id, team_id, player_id, goalkeeper_player_id, zone_id, goal_zone_id, shot_type, shot_result, possession_retained, attack_context',
           )
           .inFilter('match_id', matchIds),
       _supabase
@@ -133,11 +133,90 @@ class WaTeamReportRepository {
       _addStats(goalkeepers, key, row, nameKey: 'goalkeeper_name');
     }
 
+    // A goalkeeper can also appear in the general player view.
+    final playerIds = {
+      for (final player in players.values) player['player_id'] as String,
+    };
+    if (playerIds.isNotEmpty) {
+      final profiles = await _supabase.from('players')
+          .select('id, full_name, primary_position').inFilter('id', playerIds.toList());
+      for (final profile in profiles) {
+        final position = (profile['primary_position'] as String? ?? '').toLowerCase();
+        if (!position.contains('goleir')) continue;
+        final id = profile['id'];
+        final keys = players.keys.where((key) => players[key]!['player_id'] == id).toList();
+        for (final key in keys) {
+          final player = players.remove(key)!;
+          goalkeepers.putIfAbsent(key, () => {
+            'player_id': id,
+            'team_id': player['team_id'],
+            'goalkeeper_name': profile['full_name'],
+          });
+        }
+      }
+    }
+    for (final key in goalkeepers.keys) {
+      players.remove(key);
+    }
+
     final shots = <String, List<Map<String, dynamic>>>{};
     for (final raw in responses[3] as List) {
       final row = Map<String, dynamic>.from(raw as Map);
       final teamId = row['team_id'] as String?;
       if (teamId != null) shots.putIfAbsent(teamId, () => []).add(row);
+    }
+
+    final opponents = <String, String>{};
+    for (final match in matches) {
+      final home = match['home_team_id'] as String?;
+      final away = match['away_team_id'] as String?;
+      if (home != null && away != null) {
+        opponents['${match['id']}::$home'] = away;
+        opponents['${match['id']}::$away'] = home;
+      }
+    }
+    final facedByKeeper = <String, List<Map<String, dynamic>>>{};
+    for (final teamShots in shots.values) {
+      for (final shot in teamShots) {
+        final keeper = shot['goalkeeper_player_id'] as String?;
+        final team = opponents['${shot['match_id']}::${shot['team_id']}'];
+        if (keeper == null || team == null) continue;
+        final key = '$team::$keeper';
+        goalkeepers.putIfAbsent(key, () => {'player_id': keeper, 'team_id': team});
+        facedByKeeper.putIfAbsent(key, () => []).add(shot);
+      }
+    }
+    for (final entry in goalkeepers.entries) {
+      final faced = facedByKeeper[entry.key] ?? [];
+      final stats = entry.value;
+      for (final group in ['', '_7m', '_9m', '_6m', '_wing', '_counter_attack']) {
+        final subset = faced.where((s) {
+          final zone = s['zone_id'];
+          return switch (group) {
+            '_7m' => zone == 11,
+            '_9m' => const {7, 8, 9}.contains(zone),
+            '_6m' => const {2, 3, 4}.contains(zone),
+            '_wing' => const {1, 5}.contains(zone),
+            '_counter_attack' => s['attack_context'] == 'contra_ataque',
+            _ => true,
+          };
+        });
+        final saves = subset.where((s) => s['shot_result'] == 'saved').length;
+        final goals = subset.where((s) => s['shot_result'] == 'goal').length;
+        stats['saves$group'] = saves;
+        stats['shots_faced$group'] = saves + goals;
+        stats['goals_conceded$group'] = goals;
+        stats['save_percentage$group'] = saves + goals == 0 ? 0 : saves * 100 / (saves + goals);
+      }
+    }
+    final keeperIds = goalkeepers.values.where((g) => g['goalkeeper_name'] == null)
+        .map((g) => g['player_id'] as String).toSet().toList();
+    if (keeperIds.isNotEmpty) {
+      final names = await _supabase.from('players').select('id, full_name').inFilter('id', keeperIds);
+      final byId = {for (final row in names) row['id']: row['full_name']};
+      for (final keeper in goalkeepers.values) {
+        keeper['goalkeeper_name'] ??= byId[keeper['player_id']];
+      }
     }
 
     final events = (responses[4] as List)
@@ -167,6 +246,7 @@ class WaTeamReportRepository {
       final team = teamStats.putIfAbsent(teamId, () => {});
       team[key] = (team[key] as num? ?? 0) + 1;
       if (playerId != null) {
+        if (goalkeepers.containsKey('$teamId::$playerId')) continue;
         final player = players.putIfAbsent('$teamId::$playerId', () => {
           'team_id': teamId,
           'player_id': playerId,

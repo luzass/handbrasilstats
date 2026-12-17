@@ -506,28 +506,22 @@ class _WaTeamReportsPageState extends State<WaTeamReportsPage> {
           pw.SizedBox(height: 18),
           pw.Text('Goleiros', style: headingStyle),
           pw.SizedBox(height: 7),
-          table(
-            [
-              'Goleiro',
-              'Jogos',
-              'Defesas',
-              'Chutes sofridos',
-              'Gols sofridos',
-              '% defesa',
-            ],
-            goalkeepers
-                .map(
-                  (row) => [
-                    row['goalkeeper_name'] as String? ?? 'Goleiro',
-                    _number(row['matches_played']),
-                    _number(row['saves']),
-                    _number(row['shots_faced']),
-                    _number(row['goals_conceded']),
-                    _percent(row['save_percentage']),
-                  ],
-                )
-                .toList(),
-          ),
+          if (goalkeepers.isEmpty) pw.Text('Sem goleiros registrados.'),
+          for (final keeper in goalkeepers) ...[
+            pw.SizedBox(height: 8),
+            pw.Text(keeper['goalkeeper_name'] as String? ?? 'Goleiro',
+              style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
+            pw.SizedBox(height: 5),
+            table(['Arremessos', 'No alvo', 'Defesas', 'Gols sofridos', '% defesa'], [
+              for (final group in const [('Geral', ''), ('6M', '_6m'),
+                ('Pontas', '_wing'), ('9M', '_9m'), ('7M', '_7m'),
+                ('Contra-ataque', '_counter_attack')])
+                [group.$1, _number(keeper['shots_faced${group.$2}']),
+                  _number(keeper['saves${group.$2}']),
+                  _number(keeper['goals_conceded${group.$2}']),
+                  _percent(keeper['save_percentage${group.$2}'])],
+            ]),
+          ],
           pw.SizedBox(height: 18),
           pw.Text('Zonas e destinos por atleta', style: headingStyle),
           pw.SizedBox(height: 7),
