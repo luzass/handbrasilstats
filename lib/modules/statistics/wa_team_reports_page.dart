@@ -540,6 +540,16 @@ class _WaTeamReportsPageState extends State<WaTeamReportsPage> {
                 ]),
               ],
             )),
+            pw.SizedBox(height: 6),
+            table([
+              'Zona de arremesso', 'Zona do gol', 'Chutes', 'Gols sofridos',
+              'Defesas', 'Fora', 'Trave', 'Bloqueados',
+            ], _playerShotRows(null,
+              (reportData['shots'] as Map<String, List<Map<String, dynamic>>>).values
+                .expand((list) => list)
+                .where((s) => s['goalkeeper_player_id'] == keeper['player_id'])
+                .toList(),
+            )),
           ],
           pw.SizedBox(height: 18),
           pw.Text('Zonas e destinos por atleta', style: headingStyle),
