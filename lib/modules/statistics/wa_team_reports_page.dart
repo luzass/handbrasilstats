@@ -271,14 +271,14 @@ class _WaTeamReportsPageState extends State<WaTeamReportsPage> {
       );
       shotSections.add(pw.SizedBox(height: 10));
       shotSections.add(
-        pw.Text(
+        pw.Inseparable(child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [pw.Text(
           '${player['player_name'] as String? ?? 'Atleta'}  |  '
           '${playerGoals.length} gols em ${playerShots.length} arremessos',
           style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold),
         ),
-      );
-      shotSections.add(pw.SizedBox(height: 4));
-      shotSections.add(
+        pw.SizedBox(height: 4),
         pw.Container(
           width: double.infinity,
           height: 265,
@@ -287,6 +287,8 @@ class _WaTeamReportsPageState extends State<WaTeamReportsPage> {
             fit: pw.BoxFit.contain,
           ),
         ),
+        ],
+        )),
       );
       shotSections.add(pw.SizedBox(height: 4));
       shotSections.add(
@@ -509,18 +511,35 @@ class _WaTeamReportsPageState extends State<WaTeamReportsPage> {
           if (goalkeepers.isEmpty) pw.Text('Sem goleiros registrados.'),
           for (final keeper in goalkeepers) ...[
             pw.SizedBox(height: 8),
-            pw.Text(keeper['goalkeeper_name'] as String? ?? 'Goleiro',
-              style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
-            pw.SizedBox(height: 5),
-            table(['Arremessos', 'No alvo', 'Defesas', 'Gols sofridos', '% defesa'], [
-              for (final group in const [('Geral', ''), ('6M', '_6m'),
-                ('Pontas', '_wing'), ('9M', '_9m'), ('7M', '_7m'),
-                ('Contra-ataque', '_counter_attack')])
-                [group.$1, _number(keeper['shots_faced${group.$2}']),
-                  _number(keeper['saves${group.$2}']),
-                  _number(keeper['goals_conceded${group.$2}']),
-                  _percent(keeper['save_percentage${group.$2}'])],
-            ]),
+            pw.Inseparable(child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(keeper['goalkeeper_name'] as String? ?? 'Goleiro',
+                  style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
+                pw.SizedBox(height: 4),
+                pw.Container(height: 245, width: double.infinity,
+                  child: pw.SvgImage(
+                    svg: _teamCourtMapSvg(
+                      (reportData['shots'] as Map<String, List<Map<String, dynamic>>>).values
+                        .expand((list) => list)
+                        .where((s) => s['goalkeeper_player_id'] == keeper['player_id']).toList(),
+                      isGoalkeeper: true,
+                    ),
+                    fit: pw.BoxFit.contain,
+                  ),
+                ),
+                pw.SizedBox(height: 5),
+                table(['Arremessos', 'No alvo', 'Defesas', 'Gols sofridos', '% defesa'], [
+                  for (final group in const [('Geral', ''), ('6M', '_6m'),
+                    ('Pontas', '_wing'), ('9M', '_9m'), ('7M', '_7m'),
+                    ('Contra-ataque', '_counter_attack')])
+                    [group.$1, _number(keeper['shots_faced${group.$2}']),
+                      _number(keeper['saves${group.$2}']),
+                      _number(keeper['goals_conceded${group.$2}']),
+                      _percent(keeper['save_percentage${group.$2}'])],
+                ]),
+              ],
+            )),
           ],
           pw.SizedBox(height: 18),
           pw.Text('Zonas e destinos por atleta', style: headingStyle),
@@ -535,7 +554,7 @@ class _WaTeamReportsPageState extends State<WaTeamReportsPage> {
     return pdf;
   }
 
-  String _teamCourtMapSvg(List<Map<String, dynamic>> shots) {
+  String _teamCourtMapSvg(List<Map<String, dynamic>> shots, {bool isGoalkeeper = false}) {
     final goalStats = <int, Map<String, int>>{
       for (var id = 1; id <= 9; id++) id: {'shots': 0, 'goals': 0},
     };
@@ -544,9 +563,10 @@ class _WaTeamReportsPageState extends State<WaTeamReportsPage> {
     for (final shot in shots) {
       final result = (shot['shot_result'] as String? ?? '').toLowerCase();
       final goalZone = (shot['goal_zone_id'] as num?)?.toInt();
-      if (goalZone != null && goalZone >= 1 && goalZone <= 9) {
+      if (goalZone != null && goalZone >= 1 && goalZone <= 9 &&
+          (!isGoalkeeper || result == 'saved' || result == 'goal')) {
         goalStats[goalZone]!['shots'] = goalStats[goalZone]!['shots']! + 1;
-        if (result == 'goal') {
+        if (result == (isGoalkeeper ? 'saved' : 'goal')) {
           goalStats[goalZone]!['goals'] = goalStats[goalZone]!['goals']! + 1;
         }
       }
@@ -588,7 +608,7 @@ class _WaTeamReportsPageState extends State<WaTeamReportsPage> {
     final svg = StringBuffer('''
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="540" viewBox="0 0 760 540">
 <rect width="760" height="540" rx="20" fill="#07152D"/>
-<text x="380" y="34" text-anchor="middle" fill="#DCE6F4" font-family="Arial" font-size="15" font-weight="700">DESTINO NO GOL</text>
+<text x="380" y="34" text-anchor="middle" fill="#DCE6F4" font-family="Arial" font-size="15" font-weight="700">${isGoalkeeper ? 'MAPA DE DEFESAS' : 'DESTINO NO GOL'}</text>
 ''');
 
     const gridX = 150;
@@ -614,7 +634,7 @@ class _WaTeamReportsPageState extends State<WaTeamReportsPage> {
 <rect x="$x" y="$y" width="$cellW" height="$cellH" fill="${goalColor(zone)}" stroke="#FFFFFF" stroke-width="2"/>
 <text x="${x + cellW / 2}" y="${y + 19}" text-anchor="middle" fill="#51617A" font-family="Arial" font-size="15" font-weight="700">G${zone.toString().padLeft(2, '0')}</text>
 <text x="${x + cellW / 2}" y="${y + 36}" text-anchor="middle" fill="#51617A" font-family="Arial" font-size="12" font-weight="700">$percent</text>
-<text x="${x + cellW / 2}" y="${y + 50}" text-anchor="middle" fill="#51617A" font-family="Arial" font-size="9">Gol: ${stats['goals']}   Ch: $count</text>
+<text x="${x + cellW / 2}" y="${y + 50}" text-anchor="middle" fill="#51617A" font-family="Arial" font-size="9">${isGoalkeeper ? 'Def: ' : 'Gol: '}${stats['goals']}   Ch: $count</text>
 ''');
       }
     }
