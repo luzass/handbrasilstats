@@ -14,7 +14,8 @@ class WaTeamReportRepository {
             .where((item) {
               final name = (item['name'] as String? ?? '').toLowerCase();
               final compactName = name.replaceAll(RegExp('[^a-z0-9]'), '');
-              return compactName.contains('wa') || name.contains('interatl');
+              return compactName.contains('wa') || name.contains('interatl') ||
+                  compactName.contains('finalfour');
             })
             .toList()
           ..sort((a, b) {
@@ -30,6 +31,7 @@ class WaTeamReportRepository {
 
   Future<Map<String, dynamic>> getCompetitionReport({
     required Map<String, dynamic> competition,
+    String? matchId,
   }) async {
     final competitionId = competition['id'] as String;
     final matchResponse = await _supabase
@@ -51,6 +53,7 @@ class WaTeamReportRepository {
 
     final matches = (matchResponse as List)
         .map((item) => Map<String, dynamic>.from(item as Map))
+        .where((item) => matchId == null || item['id'] == matchId)
         .toList();
     final teams = <String, Map<String, dynamic>>{};
 

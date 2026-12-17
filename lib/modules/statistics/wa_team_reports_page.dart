@@ -25,6 +25,8 @@ class _WaTeamReportsPageState extends State<WaTeamReportsPage> {
   List<Map<String, dynamic>> _competitions = [];
   Map<String, dynamic>? _selectedCompetition;
   Map<String, dynamic>? _reportData;
+  List<Map<String, dynamic>> _matches = [];
+  String? _selectedMatchId;
 
   List<Map<String, dynamic>> get _visibleCompetitions => _competitions
       .where((item) => _competitionGender(item) == _genderFilter)
@@ -67,6 +69,8 @@ class _WaTeamReportsPageState extends State<WaTeamReportsPage> {
   Future<void> _selectCompetition(Map<String, dynamic> competition) async {
     setState(() {
       _selectedCompetition = competition;
+      _selectedMatchId = null;
+      _matches = [];
       _isLoadingCompetition = true;
       _reportData = null;
       _errorMessage = null;
@@ -76,9 +80,11 @@ class _WaTeamReportsPageState extends State<WaTeamReportsPage> {
       final data = await _repository.getCompetitionReport(
         competition: competition,
       );
-      if (!mounted) return;
+      if (!mounted || _selectedCompetition?['id'] != competition['id'] ||
+          _selectedMatchId != null) return;
       setState(() {
         _reportData = data;
+        _matches = data['matches'] as List<Map<String, dynamic>>;
         _isLoadingCompetition = false;
       });
     } catch (e) {
@@ -89,6 +95,41 @@ class _WaTeamReportsPageState extends State<WaTeamReportsPage> {
       });
     }
   }
+
+  Future<void> _selectMatch(String? matchId) async {
+    final competition = _selectedCompetition;
+    if (competition == null) return;
+    setState(() {
+      _selectedMatchId = matchId;
+      _isLoadingCompetition = true;
+      _reportData = null;
+      _errorMessage = null;
+    });
+    try {
+      final data = await _repository.getCompetitionReport(
+        competition: competition,
+        matchId: matchId,
+      );
+      if (!mounted || _selectedCompetition?['id'] != competition['id'] ||
+          _selectedMatchId != matchId) return;
+      setState(() {
+        _reportData = data;
+        _isLoadingCompetition = false;
+      });
+    } catch (error) {
+      if (!mounted || _selectedCompetition?['id'] != competition['id'] ||
+          _selectedMatchId != matchId) return;
+      setState(() {
+        _errorMessage = 'Não foi possível carregar a partida: $error';
+        _isLoadingCompetition = false;
+      });
+    }
+  }
+
+  String _matchLabel(Map<String, dynamic> match) =>
+      '${_displayTeamName(_teamFromMatch(match, 'home_team'))} x '
+      '${_displayTeamName(_teamFromMatch(match, 'away_team'))} | '
+      '${_stage(match['match_stage'] as String?)}';
 
   Future<void> _createPdf(Map<String, dynamic> team) async {
     final data = _reportData;
@@ -105,7 +146,7 @@ class _WaTeamReportsPageState extends State<WaTeamReportsPage> {
           .toLowerCase()
           .replaceAll(RegExp('[^a-z0-9]+'), '_')
           .replaceAll(RegExp(r'^_|_$'), '');
-      final filename = 'copa_wa_${_genderFilter}_$safeName.pdf';
+      final filename = 'relatorio_${_genderFilter}_${_selectedMatchId ?? 'geral'}_$safeName.pdf';
       final opened = await Printing.layoutPdf(
         name: filename,
         onLayout: (_) async => bytes,
@@ -289,7 +330,7 @@ class _WaTeamReportsPageState extends State<WaTeamReportsPage> {
         ),
         build: (context) => [
           pw.Text(
-            competition['name'] as String? ?? 'Copa W.A',
+            competition['name'] as String? ?? 'Competição',
             style: pw.TextStyle(
               fontSize: 19,
               fontWeight: pw.FontWeight.bold,
@@ -306,7 +347,9 @@ class _WaTeamReportsPageState extends State<WaTeamReportsPage> {
           ),
           pw.SizedBox(height: 4),
           pw.Text(
-            'Relatório da equipe | ${matches.length} partidas cadastradas',
+            _selectedMatchId != null && matches.isNotEmpty
+                ? 'Relatório da partida | ${_matchLabel(matches.first)}'
+                : 'Relatório da equipe | ${matches.length} partidas cadastradas',
           ),
           pw.SizedBox(height: 18),
           pw.Text('Resumo do time', style: headingStyle),
@@ -747,7 +790,7 @@ class _WaTeamReportsPageState extends State<WaTeamReportsPage> {
     teams.sort((a, b) => _displayTeamName(a).compareTo(_displayTeamName(b)));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Relatórios Copa W.A')),
+      appBar: AppBar(title: const Text('Relatórios PDF')),
       body: AppBackdrop(
         child: _isLoading
             ? const Center(child: CircularProgressIndicator())
@@ -815,13 +858,33 @@ class _WaTeamReportsPageState extends State<WaTeamReportsPage> {
                         },
                       ),
                     const SizedBox(height: 14),
+                    if (_matches.isNotEmpty) ...[
+                      DropdownButtonFormField<String>(
+                        key: ValueKey('${_selectedCompetition?['id']}:$_selectedMatchId'),
+                        value: _selectedMatchId ?? '',
+                        isExpanded: true,
+                        decoration: const InputDecoration(labelText: 'Partida do relatório'),
+                        items: [
+                          const DropdownMenuItem(value: '', child: Text('Todas as partidas')),
+                          for (final match in _matches)
+                            DropdownMenuItem(
+                              value: match['id'] as String,
+                              child: Text(_matchLabel(match), overflow: TextOverflow.ellipsis),
+                            ),
+                        ],
+                        onChanged: (value) => _selectMatch(
+                          value == null || value.isEmpty ? null : value,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
                     if (_errorMessage != null)
                       Expanded(child: Center(child: Text(_errorMessage!)))
                     else if (competitions.isEmpty)
                       const Expanded(
                         child: Center(
                           child: Text(
-                            'Não encontrei competições Copa W.A cadastradas.',
+                            'Não encontrei competições cadastradas para este filtro.',
                           ),
                         ),
                       )
