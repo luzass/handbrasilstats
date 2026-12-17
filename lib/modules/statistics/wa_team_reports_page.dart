@@ -306,12 +306,19 @@ class _WaTeamReportsPageState extends State<WaTeamReportsPage> {
     String val(String key) => _number(teamStats[key]);
     List<List<String>> shootingRows(Map<String, dynamic> stats) {
       return [
-        for (final distance in ['', '_6m', '_9m', '_7m'])
+        for (final entry in const [
+          ('Geral', ''),
+          ('6M', '_6m'),
+          ('Pontas', '_wing'),
+          ('9M', '_9m'),
+          ('7M', '_7m'),
+          ('Outras zonas / sem zona', '_other'),
+        ])
           [
-            distance.isEmpty ? 'Geral' : distance.substring(1).toUpperCase(),
-            _number(stats['shots$distance']),
-            _number(stats[distance.isEmpty ? (stats['goals_scored'] != null ? 'goals_scored' : 'goals') : 'goals$distance']),
-            _percent(stats['shot_percentage$distance']),
+            entry.$1,
+            _number(stats['shots${entry.$2}']),
+            _number(stats['goals${entry.$2}']),
+            _percent(stats['shot_percentage${entry.$2}']),
           ],
       ];
     }
@@ -450,6 +457,19 @@ class _WaTeamReportsPageState extends State<WaTeamReportsPage> {
                 ),
             ],
           ),
+          pw.SizedBox(height: 14),
+          pw.Text('Zonas de arremesso do time', style: headingStyle),
+          pw.SizedBox(height: 7),
+          table([
+            'Zona de arremesso',
+            'Zona do gol',
+            'Chutes',
+            'Gols',
+            'Defesas',
+            'Fora',
+            'Trave',
+            'Bloqueados',
+          ], _playerShotRows(null, shots)),
           pw.SizedBox(height: 14),
           pw.Text('Partidas', style: headingStyle),
           pw.SizedBox(height: 7),
@@ -629,13 +649,13 @@ class _WaTeamReportsPageState extends State<WaTeamReportsPage> {
   }
 
   List<List<String>> _playerShotRows(
-    String playerId,
+    String? playerId,
     List<Map<String, dynamic>> shots,
   ) {
     final byRoute = <String, Map<String, int>>{};
     final labelsByRoute = <String, (String, String)>{};
     for (final shot in shots) {
-      if (shot['player_id'] != playerId) continue;
+      if (playerId != null && shot['player_id'] != playerId) continue;
       final zoneId = (shot['zone_id'] as num?)?.toInt();
       final shotType = (shot['shot_type'] as String? ?? '').toLowerCase();
       final shotZone = shotType.contains('7')

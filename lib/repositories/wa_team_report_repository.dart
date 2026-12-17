@@ -190,6 +190,7 @@ class WaTeamReportRepository {
     for (final entry in teamStats.entries) {
       final teamShots = shots[entry.key] ?? [];
       final stats = entry.value;
+      _setOriginStats(stats, teamShots);
       final goals = teamShots.where((s) => s['shot_result'] == 'goal').length;
       final endingShots = teamShots.where((s) =>
           const {'out', 'saved', 'post', 'blocked'}.contains(s['shot_result']) &&
@@ -208,7 +209,8 @@ class WaTeamReportRepository {
     }
     for (final player in players.values) {
       final playerShots = (shots[player['team_id']] ?? [])
-          .where((s) => s['player_id'] == player['player_id']);
+          .where((s) => s['player_id'] == player['player_id']).toList();
+      _setOriginStats(player, playerShots);
       player['shots_post'] = playerShots.where((s) => s['shot_result'] == 'post').length;
       player['shots_saved'] = playerShots.where((s) => s['shot_result'] == 'saved').length;
       player['shots_out'] = playerShots.where((s) => s['shot_result'] == 'out').length;
@@ -242,6 +244,37 @@ class WaTeamReportRepository {
     if (gender.contains('fem') || name.contains('femin')) return 'feminino';
     if (gender.contains('masc') || name.contains('mascul')) return 'masculino';
     return gender;
+  }
+
+  static void _setOriginStats(
+    Map<String, dynamic> stats,
+    List<Map<String, dynamic>> shots,
+  ) {
+    // Partition by the same origin zones shown in the scout court.
+    final groups = <String, Set<int>>{
+      '6m': {2, 3, 4},
+      'wing': {1, 5},
+      '9m': {7, 8, 9},
+      '7m': {11},
+    };
+    stats['shots'] = shots.length;
+    final goals = shots.where((s) => s['shot_result'] == 'goal').length;
+    stats['goals'] = goals;
+    stats['goals_scored'] = goals;
+    for (final entry in groups.entries) {
+      final group = shots.where((s) => entry.value.contains(s['zone_id']));
+      stats['shots_${entry.key}'] = group.length;
+      stats['goals_${entry.key}'] = group.where((s) => s['shot_result'] == 'goal').length;
+    }
+    final known = groups.values.expand((zones) => zones).toSet();
+    final other = shots.where((s) => !known.contains(s['zone_id']));
+    stats['shots_other'] = other.length;
+    stats['goals_other'] = other.where((s) => s['shot_result'] == 'goal').length;
+    for (final key in [...groups.keys, 'other']) {
+      final count = stats['shots_$key'] as int;
+      final scored = stats['goals_$key'] as int;
+      stats['shot_percentage_$key'] = count == 0 ? 0 : scored * 100 / count;
+    }
   }
 
   static void _addStats(
