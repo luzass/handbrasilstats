@@ -194,9 +194,6 @@ class _LiveScoutPageState extends State<LiveScoutPage> {
         if (player == null) continue;
 
         final shirtNumber = item['shirt_number'] as int?;
-        if (shirtNumber == null) {
-          continue;
-        }
 
         final row = {
           'id': player['id'] as String,
@@ -634,19 +631,11 @@ class _LiveScoutPageState extends State<LiveScoutPage> {
   }
 
   bool _leftGenericNeedsPlayer() {
-    return !const {
-      'timeout',
-      'pass_error',
-      'technical_error',
-    }.contains(_leftMatchEventType);
+    return _leftMatchEventType != 'timeout';
   }
 
   bool _rightGenericNeedsPlayer() {
-    return !const {
-      'timeout',
-      'pass_error',
-      'technical_error',
-    }.contains(_rightMatchEventType);
+    return _rightMatchEventType != 'timeout';
   }
 
   KeyEventResult _handleScoutHotkeys(FocusNode node, KeyEvent event) {
@@ -1035,13 +1024,9 @@ class _LiveScoutPageState extends State<LiveScoutPage> {
     required ValueChanged<String> onSelected,
     required bool compact,
   }) {
-    final numberedPlayers = players
-        .where((player) => player['shirt_number'] is int)
-        .toList();
-
-    if (numberedPlayers.isEmpty) {
+    if (players.isEmpty) {
       return const Text(
-        'Nenhum atleta com numero de camisa preenchido para esta equipe.',
+        'Nenhum atleta cadastrado para esta equipe.',
       );
     }
 
@@ -1131,7 +1116,7 @@ class _LiveScoutPageState extends State<LiveScoutPage> {
     return Wrap(
       spacing: compact ? 5 : 7,
       runSpacing: compact ? 5 : 7,
-      children: numberedPlayers.map(playerButton).toList(),
+      children: players.map(playerButton).toList(),
     );
   }
 
