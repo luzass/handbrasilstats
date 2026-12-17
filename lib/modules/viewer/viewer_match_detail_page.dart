@@ -1082,6 +1082,7 @@ class _ViewerMatchDetailPageState extends State<ViewerMatchDetailPage> {
                                 teamName: _currentMatch.homeTeamName,
                                 shots: _shotEvents,
                                 players: _playerStats,
+                                goalkeepers: _goalkeeperStats,
                                 events: _matchEvents,
                               ),
                               BroadcastShotBreakdown(
@@ -1090,6 +1091,7 @@ class _ViewerMatchDetailPageState extends State<ViewerMatchDetailPage> {
                                 teamName: _currentMatch.awayTeamName,
                                 shots: _shotEvents,
                                 players: _playerStats,
+                                goalkeepers: _goalkeeperStats,
                                 events: _matchEvents,
                               ),
                             ),
