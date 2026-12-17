@@ -902,7 +902,7 @@ class _MatchStatisticsDetailPageState extends State<MatchStatisticsDetailPage> {
                     child: Column(
                       children: [
                         _buildInfoBlock(
-                          title: 'Resumo',
+                          title: 'Geral (inclui 7 m)',
                           children: [
                             Wrap(
                               spacing: 8,
@@ -933,18 +933,20 @@ class _MatchStatisticsDetailPageState extends State<MatchStatisticsDetailPage> {
                                   '% Defesa 9M',
                                   goalkeeper['save_percentage_9m'],
                                 ),
-                                _buildStatChip(
-                                  'Chutes 7M',
-                                  goalkeeper['shots_faced_7m'],
-                                ),
-                                _buildStatChip(
-                                  'Defesas 7M',
-                                  goalkeeper['saves_7m'],
-                                ),
-                                _buildStatChip(
-                                  '% Defesa 7M',
-                                  goalkeeper['save_percentage_7m'],
-                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                        _buildInfoBlock(
+                          title: 'Arremessos de 7 m',
+                          children: [
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                _buildStatChip('Chutes 7 m', goalkeeper['shots_faced_7m']),
+                                _buildStatChip('Defesas 7 m', goalkeeper['saves_7m']),
+                                _buildStatChip('% Defesa 7 m', goalkeeper['save_percentage_7m']),
                               ],
                             ),
                           ],
@@ -1125,7 +1127,7 @@ class _MatchStatisticsDetailPageState extends State<MatchStatisticsDetailPage> {
                     return _buildMiniCard(
                       title: gk['goalkeeper_name'] as String? ?? 'Goleiro',
                       subtitle:
-                          'Defesas: ${_fmt(gk['saves'])} • Gols sofridos: ${_fmt(gk['goals_conceded'])}',
+                          'Geral: ${_fmt(gk['saves'])}/${_fmt(gk['shots_faced'])} defesas\n7 m: ${_fmt(gk['saves_7m'])}/${_fmt(gk['shots_faced_7m'])} defesas',
                       photoUrl: _photoUrlForAthlete(gk),
                       backgroundColor: const Color(0xFFF4F8FF),
                       isGoalkeeper: true,

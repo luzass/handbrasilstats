@@ -832,11 +832,15 @@ class _ViewerMatchDetailPageState extends State<ViewerMatchDetailPage> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Defesas/Arremessos -> ${_fmt(goalkeeper['saves'])}/${_fmt(goalkeeper['shots_faced'])}',
+                  'Geral: ${_fmt(goalkeeper['saves'])}/${_fmt(goalkeeper['shots_faced'])} defesas',
                   style: TextStyle(
                     color: accent,
                     fontWeight: FontWeight.w800,
                   ),
+                ),
+                Text(
+                  '7 m: ${_fmt(goalkeeper['saves_7m'])}/${_fmt(goalkeeper['shots_faced_7m'])} defesas',
+                  style: const TextStyle(color: Colors.white70),
                 ),
               ],
             ),
