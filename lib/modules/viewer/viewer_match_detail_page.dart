@@ -997,7 +997,7 @@ class _ViewerMatchDetailPageState extends State<ViewerMatchDetailPage> {
       return faced == 0 ? '$total' : '$total (${(total * 100 / faced).toStringAsFixed(1)}%)';
     }
     Widget row(String label, String a, String b) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 7),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(children: [
         Expanded(child: Text(a, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
         Expanded(flex: 2, child: Text(label, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70))),
@@ -1032,6 +1032,19 @@ class _ViewerMatchDetailPageState extends State<ViewerMatchDetailPage> {
     );
   }
 
+  Widget _responsivePair(Widget home, Widget away) {
+    return LayoutBuilder(builder: (context, constraints) {
+      if (constraints.maxWidth < 760) {
+        return Column(children: [home, const SizedBox(height: 12), away]);
+      }
+      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: home),
+        const SizedBox(width: 12),
+        Expanded(child: away),
+      ]);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -1057,23 +1070,30 @@ class _ViewerMatchDetailPageState extends State<ViewerMatchDetailPage> {
                           children: [
                             _buildHeader(),
                             const SizedBox(height: 18),
-                            _buildBroadcastPanel(),
+                            _responsivePair(
+                              _buildBroadcastPanel(),
+                              _buildGeneralStatsCard(),
+                            ),
                             const SizedBox(height: 18),
-                            _buildGeneralStatsCard(),
-                            const SizedBox(height: 18),
-                            for (final team in [
-                              (_currentMatch.homeTeamId, _currentMatch.homeTeamName),
-                              (_currentMatch.awayTeamId, _currentMatch.awayTeamName),
-                            ]) ...[
+                            _responsivePair(
                               BroadcastShotBreakdown(
-                                key: ValueKey(team.$1),
-                                teamId: team.$1,
-                                teamName: team.$2,
+                                key: ValueKey(_currentMatch.homeTeamId),
+                                teamId: _currentMatch.homeTeamId,
+                                teamName: _currentMatch.homeTeamName,
                                 shots: _shotEvents,
                                 players: _playerStats,
+                                events: _matchEvents,
                               ),
-                              const SizedBox(height: 18),
-                            ],
+                              BroadcastShotBreakdown(
+                                key: ValueKey(_currentMatch.awayTeamId),
+                                teamId: _currentMatch.awayTeamId,
+                                teamName: _currentMatch.awayTeamName,
+                                shots: _shotEvents,
+                                players: _playerStats,
+                                events: _matchEvents,
+                              ),
+                            ),
+                            const SizedBox(height: 18),
                             _buildTimelineSection(),
                             const SizedBox(height: 18),
                             _buildHighlightsSection(),

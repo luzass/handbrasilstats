@@ -8,6 +8,7 @@ class BroadcastShotBreakdown extends StatefulWidget {
   final String teamName;
   final List<Map<String, dynamic>> shots;
   final List<Map<String, dynamic>> players;
+  final List<Map<String, dynamic>> events;
 
   const BroadcastShotBreakdown({
     super.key,
@@ -15,6 +16,7 @@ class BroadcastShotBreakdown extends StatefulWidget {
     required this.teamName,
     required this.shots,
     required this.players,
+    required this.events,
   });
 
   @override
@@ -38,6 +40,14 @@ class _BroadcastShotBreakdownState extends State<BroadcastShotBreakdown> {
     final playerShots = teamShots.where((s) => selected == null || s['player_id'] == selected).toList();
     final shots = playerShots.where((s) => _originZone == null || s['zone_id'] == _originZone).toList();
     int goals(Iterable<Map<String, dynamic>> list) => list.where((s) => s['shot_result'] == 'goal').length;
+    final teamEvents = widget.events.where((e) => e['team_id'] == widget.teamId &&
+        e['deleted_at'] == null && (selected == null || e['player_id'] == selected));
+    int errors(String type) => teamEvents.where((e) => e['event_type'] == type).length;
+    String shooting(Iterable<Map<String, dynamic>> group) {
+      final count = group.length;
+      final scored = goals(group);
+      return '$scored / $count (${count == 0 ? "0" : (scored * 100 / count).toStringAsFixed(1)}%)';
+    }
     final goalBreakdown = [
       for (var zone = 1; zone <= 9; zone++)
         _goalBreakdown(zone, shots, goals),
@@ -71,6 +81,23 @@ class _BroadcastShotBreakdownState extends State<BroadcastShotBreakdown> {
           for (final result in const [('saved', 'Defesas'), ('out', 'Fora'), ('post', 'Trave'), ('blocked', 'Bloqueados')])
             Text('${result.$2}: ${playerShots.where((s) => s['shot_result'] == result.$1).length}',
                 style: const TextStyle(color: Colors.white70)),
+        ]),
+        const SizedBox(height: 10),
+        for (final group in const [
+          ('6M (inclui pontas)', {1, 2, 3, 4, 5}),
+          ('9M', {7, 8, 9}),
+          ('7M', {11}),
+        ])
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(children: [
+              Expanded(child: Text(group.$1, style: const TextStyle(color: Colors.white70))),
+              Text(shooting(playerShots.where((s) => group.$2.contains(s['zone_id']))), style: textStyle),
+            ]),
+          ),
+        Wrap(spacing: 12, runSpacing: 4, children: [
+          Text('Erros de passe: ${errors('pass_error')}', style: const TextStyle(color: Colors.white70)),
+          Text('Erros técnicos: ${errors('technical_error')}', style: const TextStyle(color: Colors.white70)),
         ]),
         const SizedBox(height: 16),
         const Text('Mapa do gol', style: textStyle),
