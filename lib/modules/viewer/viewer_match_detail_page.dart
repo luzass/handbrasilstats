@@ -508,7 +508,7 @@ class _ViewerMatchDetailPageState extends State<ViewerMatchDetailPage> {
 
     Widget statRow(String label, dynamic left, dynamic right) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(
           children: [
             Expanded(
@@ -564,7 +564,7 @@ class _ViewerMatchDetailPageState extends State<ViewerMatchDetailPage> {
               ),
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 8),
           statRow('Chutes', homeStats?['shots'], awayStats?['shots']),
           statRow(
             'Aproveitamento %',
@@ -1034,7 +1034,7 @@ class _ViewerMatchDetailPageState extends State<ViewerMatchDetailPage> {
 
   Widget _responsivePair(Widget home, Widget away) {
     return LayoutBuilder(builder: (context, constraints) {
-      if (constraints.maxWidth < 760) {
+      if (constraints.maxWidth < 680) {
         return Column(children: [home, const SizedBox(height: 12), away]);
       }
       return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1061,10 +1061,10 @@ class _ViewerMatchDetailPageState extends State<ViewerMatchDetailPage> {
             : _errorMessage != null
                 ? Center(child: Text(_errorMessage!))
                 : SingleChildScrollView(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(10),
                     child: Center(
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1120),
+                        constraints: const BoxConstraints(maxWidth: 1280),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [

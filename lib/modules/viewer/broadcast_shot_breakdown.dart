@@ -55,7 +55,7 @@ class _BroadcastShotBreakdownState extends State<BroadcastShotBreakdown> {
     const textStyle = TextStyle(color: Colors.white, fontWeight: FontWeight.w700);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(color: const Color(0xFF171C23), borderRadius: BorderRadius.circular(24)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(widget.teamName, style: textStyle.copyWith(fontSize: 21)),
@@ -103,11 +103,16 @@ class _BroadcastShotBreakdownState extends State<BroadcastShotBreakdown> {
         const Text('Mapa do gol', style: textStyle),
         const Text('Selecione uma zona da quadra para filtrar o mapa.', style: TextStyle(color: Colors.white70)),
         const SizedBox(height: 8),
-        ShotGoalHeatmapCourtWidget(
-          breakdown: goalBreakdown,
-          isGoalkeeper: false,
-          selectedShotZoneId: _originZone,
-          onShotZoneSelected: (zone) => setState(() => _originZone = zone),
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: ShotGoalHeatmapCourtWidget(
+              breakdown: goalBreakdown,
+              isGoalkeeper: false,
+              selectedShotZoneId: _originZone,
+              onShotZoneSelected: (zone) => setState(() => _originZone = zone),
+            ),
+          ),
         ),
         const SizedBox(height: 8),
         const Text('6 m: Z01 a Z05  |  7 m: separado', style: TextStyle(color: Colors.white70)),
@@ -136,42 +141,4 @@ class _BroadcastShotBreakdownState extends State<BroadcastShotBreakdown> {
     );
   }
 
-  Widget _originCard(int? zone, List<Map<String, dynamic>> shots,
-      int Function(Iterable<Map<String, dynamic>>) goals) {
-    final selected = _originZone == zone;
-    final label = zone == null ? 'Geral' : zone == 11 ? '7 m' : 'Z${zone.toString().padLeft(2, '0')}';
-    return InkWell(
-      onTap: () => setState(() => _originZone = zone),
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        width: 86,
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          color: selected ? const Color(0xFF16775D) : const Color(0xFF26323F),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: selected ? Colors.white70 : Colors.transparent),
-        ),
-        child: Column(children: [
-          Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-          Text('${goals(shots)} / ${shots.length}', style: const TextStyle(color: Colors.white70)),
-        ]),
-      ),
-    );
-  }
-
-  Widget _cell(int zone, List<Map<String, dynamic>> shots, int Function(Iterable<Map<String, dynamic>>) goals) {
-    final count = goals(shots);
-    final ratio = shots.isEmpty ? 0.0 : count / shots.length;
-    final color = shots.isEmpty ? const Color(0xFF26323F) :
-        Color.lerp(const Color(0xFF75412F), const Color(0xFF16775D), ratio)!;
-    return Container(
-      margin: const EdgeInsets.all(2),
-      padding: const EdgeInsets.symmetric(vertical: 9),
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
-      child: Column(children: [
-        Text('G${zone.toString().padLeft(2, '0')}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-        Text('$count / ${shots.length}', style: const TextStyle(color: Colors.white)),
-      ]),
-    );
-  }
 }
