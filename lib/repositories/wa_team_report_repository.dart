@@ -97,8 +97,12 @@ class WaTeamReportRepository {
       _supabase
           .from('shot_events')
           .select(
-            'match_id, team_id, player_id, goalkeeper_player_id, zone_id, goal_zone_id, shot_type, shot_result',
+            'match_id, team_id, player_id, goalkeeper_player_id, zone_id, goal_zone_id, shot_type, shot_result, possession_retained',
           )
+          .inFilter('match_id', matchIds),
+      _supabase
+          .from('match_events')
+          .select('match_id, team_id, player_id, event_type')
           .inFilter('match_id', matchIds),
     ]);
 
@@ -134,6 +138,81 @@ class WaTeamReportRepository {
       final row = Map<String, dynamic>.from(raw as Map);
       final teamId = row['team_id'] as String?;
       if (teamId != null) shots.putIfAbsent(teamId, () => []).add(row);
+    }
+
+    final events = (responses[4] as List)
+        .map((raw) => Map<String, dynamic>.from(raw as Map))
+        .toList();
+    // Count events directly so team-only errors are included exactly once.
+    for (final stats in [...teamStats.values, ...players.values]) {
+      for (final key in ['pass_errors', 'technical_errors', 'suspensions_2min',
+          'yellow_cards', 'red_cards', 'blue_cards']) {
+        stats[key] = 0;
+      }
+    }
+    for (final event in events) {
+      final teamId = event['team_id'] as String?;
+      final playerId = event['player_id'] as String?;
+      if (teamId == null) continue;
+      final key = switch (event['event_type']) {
+        'pass_error' => 'pass_errors',
+        'technical_error' => 'technical_errors',
+        'suspension_2min' => 'suspensions_2min',
+        'yellow_card' => 'yellow_cards',
+        'red_card' => 'red_cards',
+        'blue_card' => 'blue_cards',
+        _ => null,
+      };
+      if (key == null) continue;
+      final team = teamStats.putIfAbsent(teamId, () => {});
+      team[key] = (team[key] as num? ?? 0) + 1;
+      if (playerId != null) {
+        final player = players.putIfAbsent('$teamId::$playerId', () => {
+          'team_id': teamId,
+          'player_id': playerId,
+        });
+        player[key] = (player[key] as num? ?? 0) + 1;
+      }
+    }
+    final unnamedIds = players.values
+        .where((p) => p['player_name'] == null)
+        .map((p) => p['player_id'] as String)
+        .toSet()
+        .toList();
+    if (unnamedIds.isNotEmpty) {
+      final names = await _supabase.from('players')
+          .select('id, full_name').inFilter('id', unnamedIds);
+      final byId = {for (final row in names) row['id']: row['full_name']};
+      for (final player in players.values) {
+        player['player_name'] ??= byId[player['player_id']];
+      }
+    }
+    for (final entry in teamStats.entries) {
+      final teamShots = shots[entry.key] ?? [];
+      final stats = entry.value;
+      final goals = teamShots.where((s) => s['shot_result'] == 'goal').length;
+      final endingShots = teamShots.where((s) =>
+          const {'out', 'saved', 'post', 'blocked'}.contains(s['shot_result']) &&
+          s['possession_retained'] != true).length;
+      final turnovers = (stats['pass_errors'] as num? ?? 0) +
+          (stats['technical_errors'] as num? ?? 0);
+      final possessions = goals + endingShots + turnovers;
+      stats['turnovers'] = turnovers;
+      stats['possessions'] = possessions;
+      stats['offensive_efficiency'] = possessions == 0 ? 0 : goals * 100 / possessions;
+      stats['turnover_percentage'] = possessions == 0 ? 0 : turnovers * 100 / possessions;
+      stats['shots_post'] = teamShots.where((s) => s['shot_result'] == 'post').length;
+      stats['shots_saved'] = teamShots.where((s) => s['shot_result'] == 'saved').length;
+      stats['shots_out'] = teamShots.where((s) => s['shot_result'] == 'out').length;
+      stats['shots_blocked'] = teamShots.where((s) => s['shot_result'] == 'blocked').length;
+    }
+    for (final player in players.values) {
+      final playerShots = (shots[player['team_id']] ?? [])
+          .where((s) => s['player_id'] == player['player_id']);
+      player['shots_post'] = playerShots.where((s) => s['shot_result'] == 'post').length;
+      player['shots_saved'] = playerShots.where((s) => s['shot_result'] == 'saved').length;
+      player['shots_out'] = playerShots.where((s) => s['shot_result'] == 'out').length;
+      player['shots_blocked'] = playerShots.where((s) => s['shot_result'] == 'blocked').length;
     }
 
     for (final stats in teamStats.values) {

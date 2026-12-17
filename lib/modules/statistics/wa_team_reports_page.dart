@@ -304,12 +304,39 @@ class _WaTeamReportsPageState extends State<WaTeamReportsPage> {
     }
 
     String val(String key) => _number(teamStats[key]);
+    List<List<String>> shootingRows(Map<String, dynamic> stats) {
+      return [
+        for (final distance in ['', '_6m', '_9m', '_7m'])
+          [
+            distance.isEmpty ? 'Geral' : distance.substring(1).toUpperCase(),
+            _number(stats['shots$distance']),
+            _number(stats[distance.isEmpty ? (stats['goals_scored'] != null ? 'goals_scored' : 'goals') : 'goals$distance']),
+            _percent(stats['shot_percentage$distance']),
+          ],
+      ];
+    }
+    List<List<String>> detailRows(Map<String, dynamic> stats) => [
+      ['Gols contra-ataque', _number(stats['counter_attack_goals'])],
+      ['Fora', _number(stats['shots_out'])],
+      ['Trave', _number(stats['shots_post'])],
+      ['Defesas sofridas', _number(stats['shots_saved'])],
+      ['Bloqueados', _number(stats['shots_blocked'])],
+      ['Erros de passe', _number(stats['pass_errors'])],
+      ['Erros técnicos', _number(stats['technical_errors'])],
+    ];
+    List<List<String>> disciplineRows(Map<String, dynamic> stats) => [
+      ['2 minutos', _number(stats['suspensions_2min'] ?? stats['two_minutes'])],
+      ['Amarelos', _number(stats['yellow_cards'])],
+      ['Vermelhos', _number(stats['red_cards'])],
+      ['Azuis', _number(stats['blue_cards'])],
+    ];
     final teamShotPercentage = totalShots == 0
         ? '0,0%'
         : '${(totalGoals / totalShots * 100).toStringAsFixed(1).replaceAll('.', ',')}%';
 
     pdf.addPage(
       pw.MultiPage(
+        maxPages: 200,
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(32),
         header: (context) => pw.Container(
@@ -362,6 +389,21 @@ class _WaTeamReportsPageState extends State<WaTeamReportsPage> {
               metricCard('APROVEITAMENTO', teamShotPercentage, 0xFFE6AD2D),
             ],
           ),
+          pw.SizedBox(height: 14),
+          pw.Text('Estatísticas gerais do time', style: headingStyle),
+          pw.SizedBox(height: 7),
+          table(['Arremessos', 'Chutes', 'Gols', 'Aprov.'], shootingRows(teamStats)),
+          pw.SizedBox(height: 6),
+          table(['Indicador', 'Total'], detailRows(teamStats)),
+          pw.SizedBox(height: 6),
+          table(['Disciplina do time', 'Total'], disciplineRows(teamStats)),
+          pw.SizedBox(height: 6),
+          table(['Posse', 'Total'], [
+            ['Turnovers', val('turnovers')],
+            ['Posses encerradas', val('possessions')],
+            ['Eficiência ofensiva', _percent(teamStats['offensive_efficiency'])],
+            ['Turnovers %', _percent(teamStats['turnover_percentage'])],
+          ]),
           pw.SizedBox(height: 14),
           pw.Text('Mapa de arremessos', style: headingStyle),
           pw.SizedBox(height: 6),
@@ -429,22 +471,18 @@ class _WaTeamReportsPageState extends State<WaTeamReportsPage> {
           pw.SizedBox(height: 18),
           pw.Text('Atletas', style: headingStyle),
           pw.SizedBox(height: 7),
-          table(
-            ['Atleta', 'Jogos', 'Gols', 'Chutes', 'Aprov. %', '9m', '7m'],
-            players
-                .map(
-                  (row) => [
-                    row['player_name'] as String? ?? 'Atleta',
-                    _number(row['matches_played']),
-                    _number(row['goals']),
-                    _number(row['shots']),
-                    _percent(row['shot_percentage']),
-                    _number(row['goals_9m']),
-                    _number(row['goals_7m']),
-                  ],
-                )
-                .toList(),
-          ),
+          if (players.isEmpty) pw.Text('Sem atletas registrados.'),
+          for (final player in players) ...[
+            pw.SizedBox(height: 10),
+            pw.Text(player['player_name'] as String? ?? 'Atleta',
+              style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
+            pw.SizedBox(height: 5),
+            table(['Arremessos', 'Chutes', 'Gols', 'Aprov.'], shootingRows(player)),
+            pw.SizedBox(height: 4),
+            table(['Indicador', 'Total'], detailRows(player)),
+            pw.SizedBox(height: 4),
+            table(['Disciplina', 'Total'], disciplineRows(player)),
+          ],
           pw.SizedBox(height: 18),
           pw.Text('Goleiros', style: headingStyle),
           pw.SizedBox(height: 7),
