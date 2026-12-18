@@ -12,6 +12,7 @@ import '../../repositories/viewer_repository.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/offensive_possessions.dart';
 import '../../utils/match_shot_counts.dart';
+import '../../utils/match_player_counts.dart';
 import '../../widgets/athlete_photo_avatar.dart';
 import 'broadcast_shot_breakdown.dart';
 
@@ -83,7 +84,12 @@ class _ViewerMatchDetailPageState extends State<ViewerMatchDetailPage> {
         _match = results[0] as ViewerMatchModel? ?? _match;
         _liveStats = results[1] as List<Map<String, dynamic>>;
         _goalkeeperStats = results[2] as List<Map<String, dynamic>>;
-        _playerStats = results[3] as List<Map<String, dynamic>>;
+        _playerStats = reconcileMatchPlayerCounts(
+          matchId: widget.match.id,
+          players: results[3] as List<Map<String, dynamic>>,
+          shots: results[4] as List<Map<String, dynamic>>,
+          events: results[5] as List<Map<String, dynamic>>,
+        );
         _shotEvents = results[4] as List<Map<String, dynamic>>;
         _matchEvents = results[5] as List<Map<String, dynamic>>;
         _lastUpdated = DateTime.now();
@@ -122,7 +128,12 @@ class _ViewerMatchDetailPageState extends State<ViewerMatchDetailPage> {
         _match = results[0] as ViewerMatchModel? ?? widget.match;
         _liveStats = results[1] as List<Map<String, dynamic>>;
         _goalkeeperStats = results[2] as List<Map<String, dynamic>>;
-        _playerStats = results[3] as List<Map<String, dynamic>>;
+        _playerStats = reconcileMatchPlayerCounts(
+          matchId: widget.match.id,
+          players: results[3] as List<Map<String, dynamic>>,
+          shots: results[4] as List<Map<String, dynamic>>,
+          events: results[5] as List<Map<String, dynamic>>,
+        );
         _shotEvents = results[4] as List<Map<String, dynamic>>;
         _matchEvents = results[5] as List<Map<String, dynamic>>;
         _playerPhotoUrls = photoMap;

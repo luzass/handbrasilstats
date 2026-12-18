@@ -7,6 +7,7 @@ import '../../repositories/match_event_repository.dart';
 import '../../repositories/player_repository.dart';
 import '../../repositories/shot_event_repository.dart';
 import '../../utils/offensive_possessions.dart';
+import '../../utils/match_player_counts.dart';
 import '../../widgets/athlete_photo_avatar.dart';
 import '../../widgets/match_goal_zone_breakdown_section.dart';
 
@@ -69,7 +70,12 @@ class _MatchStatisticsDetailPageState extends State<MatchStatisticsDetailPage> {
       setState(() {
         _liveStats = results[0] as List<Map<String, dynamic>>;
         _goalkeeperStats = results[1] as List<Map<String, dynamic>>;
-        _playerStats = results[2] as List<Map<String, dynamic>>;
+        _playerStats = reconcileMatchPlayerCounts(
+          matchId: widget.match.id,
+          players: results[2] as List<Map<String, dynamic>>,
+          shots: results[6] as List<Map<String, dynamic>>,
+          events: results[8] as List<Map<String, dynamic>>,
+        );
         _playerZoneStats = results[3] as List<Map<String, dynamic>>;
         _playerGoalZoneStats = results[4] as List<Map<String, dynamic>>;
         _goalkeeperGoalZoneStats = results[5] as List<Map<String, dynamic>>;
