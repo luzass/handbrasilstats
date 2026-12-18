@@ -11,6 +11,7 @@ import '../../repositories/shot_event_repository.dart';
 import '../../repositories/viewer_repository.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/offensive_possessions.dart';
+import '../../utils/match_shot_counts.dart';
 import '../../widgets/athlete_photo_avatar.dart';
 import 'broadcast_shot_breakdown.dart';
 
@@ -261,7 +262,7 @@ class _ViewerMatchDetailPageState extends State<ViewerMatchDetailPage> {
 
   List<Map<String, dynamic>> _topPlayersByTeam(String teamId) {
     final byPlayer = <String, Map<String, dynamic>>{};
-    for (final shot in _shotEvents) {
+    for (final shot in uniqueMatchShots(_shotEvents, widget.match.id)) {
       if (shot['match_id'] != widget.match.id || shot['team_id'] != teamId ||
           shot['deleted_at'] != null) continue;
       final id = shot['player_id'] as String?;
@@ -293,7 +294,7 @@ class _ViewerMatchDetailPageState extends State<ViewerMatchDetailPage> {
     final opponent = teamId == _currentMatch.homeTeamId
         ? _currentMatch.awayTeamId : _currentMatch.homeTeamId;
     final byKeeper = <String, Map<String, dynamic>>{};
-    for (final shot in _shotEvents) {
+    for (final shot in uniqueMatchShots(_shotEvents, widget.match.id)) {
       if (shot['match_id'] != widget.match.id || shot['team_id'] != opponent ||
           shot['deleted_at'] != null) continue;
       final id = shot['goalkeeper_player_id'] as String?;
@@ -1113,6 +1114,7 @@ class _ViewerMatchDetailPageState extends State<ViewerMatchDetailPage> {
                             _responsivePair(
                               BroadcastShotBreakdown(
                                 key: ValueKey(_currentMatch.homeTeamId),
+                                matchId: widget.match.id,
                                 teamId: _currentMatch.homeTeamId,
                                 teamName: _currentMatch.homeTeamName,
                                 shots: _shotEvents,
@@ -1122,6 +1124,7 @@ class _ViewerMatchDetailPageState extends State<ViewerMatchDetailPage> {
                               ),
                               BroadcastShotBreakdown(
                                 key: ValueKey(_currentMatch.awayTeamId),
+                                matchId: widget.match.id,
                                 teamId: _currentMatch.awayTeamId,
                                 teamName: _currentMatch.awayTeamName,
                                 shots: _shotEvents,

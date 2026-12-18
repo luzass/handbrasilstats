@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../models/match_goal_zone_breakdown_model.dart';
 import '../../widgets/shot_goal_heatmap_court_widget.dart';
+import '../../utils/match_shot_counts.dart';
 
 class BroadcastShotBreakdown extends StatefulWidget {
   final String teamId;
+  final String matchId;
   final String teamName;
   final List<Map<String, dynamic>> shots;
   final List<Map<String, dynamic>> players;
@@ -14,6 +16,7 @@ class BroadcastShotBreakdown extends StatefulWidget {
   const BroadcastShotBreakdown({
     super.key,
     required this.teamId,
+    required this.matchId,
     required this.teamName,
     required this.shots,
     required this.players,
@@ -50,7 +53,7 @@ class _BroadcastShotBreakdownState extends State<BroadcastShotBreakdown> {
     final selected = names.containsKey(_playerId) ? _playerId : null;
     final isKeeper = selected?.startsWith('keeper:') ?? false;
     final keeperId = isKeeper ? selected!.substring(7) : null;
-    final teamShots = widget.shots.where((s) => (isKeeper
+    final teamShots = uniqueMatchShots(widget.shots, widget.matchId).where((s) => (isKeeper
         ? (keeperId == 'all' ? keeperIds.contains(s['goalkeeper_player_id']) : s['goalkeeper_player_id'] == keeperId) && s['team_id'] != widget.teamId
         : s['team_id'] == widget.teamId) &&
         s['deleted_at'] == null).toList();
