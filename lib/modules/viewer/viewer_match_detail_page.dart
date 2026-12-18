@@ -260,9 +260,23 @@ class _ViewerMatchDetailPageState extends State<ViewerMatchDetailPage> {
   }
 
   List<Map<String, dynamic>> _topPlayersByTeam(String teamId) {
-    final items = _playerStats
-        .where((item) => item['team_id'] == teamId)
-        .toList();
+    final byPlayer = <String, Map<String, dynamic>>{};
+    for (final shot in _shotEvents) {
+      if (shot['match_id'] != widget.match.id || shot['team_id'] != teamId ||
+          shot['deleted_at'] != null) continue;
+      final id = shot['player_id'] as String?;
+      if (id == null) continue;
+      final row = byPlayer.putIfAbsent(id, () => {
+        'player_id': id, 'player_name': _playerNames[id] ?? 'Atleta',
+        'goals': 0, 'shots': 0,
+      });
+      row['shots'] = (row['shots'] as int) + 1;
+      if (shot['shot_result'] == 'goal') row['goals'] = (row['goals'] as int) + 1;
+    }
+    final items = byPlayer.values.where((p) => (p['goals'] as int) > 0).toList();
+    for (final row in items) {
+      row['shot_percentage'] = (row['goals'] as int) * 100 / (row['shots'] as int);
+    }
 
     items.sort((a, b) {
       final goalCompare = ((b['goals'] as num?) ?? 0)
@@ -276,9 +290,30 @@ class _ViewerMatchDetailPageState extends State<ViewerMatchDetailPage> {
   }
 
   Map<String, dynamic>? _topGoalkeeperByTeam(String teamId) {
-    final items = _goalkeeperStats
-        .where((item) => item['team_id'] == teamId)
-        .toList();
+    final opponent = teamId == _currentMatch.homeTeamId
+        ? _currentMatch.awayTeamId : _currentMatch.homeTeamId;
+    final byKeeper = <String, Map<String, dynamic>>{};
+    for (final shot in _shotEvents) {
+      if (shot['match_id'] != widget.match.id || shot['team_id'] != opponent ||
+          shot['deleted_at'] != null) continue;
+      final id = shot['goalkeeper_player_id'] as String?;
+      final result = shot['shot_result'];
+      if (id == null || (result != 'goal' && result != 'saved')) continue;
+      final row = byKeeper.putIfAbsent(id, () => {
+        'player_id': id, 'goalkeeper_name': _playerNames[id] ?? 'Goleiro',
+        'saves': 0, 'shots_faced': 0, 'saves_7m': 0, 'shots_faced_7m': 0,
+      });
+      row['shots_faced'] = (row['shots_faced'] as int) + 1;
+      if (result == 'saved') row['saves'] = (row['saves'] as int) + 1;
+      if (shot['zone_id'] == 11) {
+        row['shots_faced_7m'] = (row['shots_faced_7m'] as int) + 1;
+        if (result == 'saved') row['saves_7m'] = (row['saves_7m'] as int) + 1;
+      }
+    }
+    final items = byKeeper.values.toList();
+    for (final row in items) {
+      row['save_percentage'] = (row['saves'] as int) * 100 / (row['shots_faced'] as int);
+    }
 
     if (items.isEmpty) return null;
 
