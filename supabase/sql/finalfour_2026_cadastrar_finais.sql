@@ -4,7 +4,7 @@ set local time zone 'America/Sao_Paulo';
 
 do $$
 declare
-  category text;
+  v_category text;
   comp uuid;
   teams uuid[];
   semifinal_count integer;
@@ -14,14 +14,14 @@ declare
   fixture record;
   existing record;
 begin
-  foreach category in array array['Feminino', 'Masculino'] loop
-    select id into strict comp from public.competitions
-    where year = 2026 and name = 'FinalFour 2026 - ' || category;
+  foreach v_category in array array['Feminino', 'Masculino'] loop
+    select c.id into strict comp from public.competitions c
+    where c.year = 2026 and c.name = 'FinalFour 2026 - ' || v_category;
 
     select count(*) into semifinal_count from public.matches
     where competition_id = comp and match_stage = 'semifinal';
     if semifinal_count <> 2 then
-      raise exception '%: esperadas 2 semifinais, encontradas %', category, semifinal_count;
+      raise exception '%: esperadas 2 semifinais, encontradas %', v_category, semifinal_count;
     end if;
 
     select array_agg(distinct team_id order by team_id) into teams
@@ -33,7 +33,7 @@ begin
       where competition_id = comp and match_stage = 'semifinal'
     ) x;
     if cardinality(teams) <> 4 or array_position(teams, null) is not null then
-      raise exception '%: esperados 4 times distintos nas semifinais', category;
+      raise exception '%: esperados 4 times distintos nas semifinais', v_category;
     end if;
 
     select id into strict pin from public.teams
@@ -48,11 +48,11 @@ begin
     for fixture in
       select 'terceiro_lugar'::text as stage, others[1] as home_id,
         others[2] as away_id,
-        case when category = 'Feminino' then timestamptz '2026-12-19 15:30:00-03'
+        case when v_category = 'Feminino' then timestamptz '2026-12-19 15:30:00-03'
           else timestamptz '2026-12-19 17:15:00-03' end as kickoff
       union all
       select 'final', pin, lus,
-        case when category = 'Feminino' then timestamptz '2026-12-19 19:00:00-03'
+        case when v_category = 'Feminino' then timestamptz '2026-12-19 19:00:00-03'
           else timestamptz '2026-12-19 20:40:00-03' end
     loop
       select id, home_team_id, away_team_id into existing
@@ -60,7 +60,7 @@ begin
       if found then
         if not ((existing.home_team_id = fixture.home_id and existing.away_team_id = fixture.away_id)
           or (existing.home_team_id = fixture.away_id and existing.away_team_id = fixture.home_id)) then
-          raise exception '%: confronto ja cadastrado diferente para %', category, fixture.stage;
+          raise exception '%: confronto ja cadastrado diferente para %', v_category, fixture.stage;
         end if;
       else
         insert into public.matches
